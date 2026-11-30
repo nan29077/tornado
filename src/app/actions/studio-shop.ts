@@ -7,6 +7,8 @@ import { prisma } from '@/server/db';
 import { requireCreator } from '@/server/auth';
 import { newId } from '@/lib/id';
 import { isSiteImageSelection } from '@/lib/site-images';
+import { isShopBannerUrl, isShopMarginPreset } from '@/lib/shop-appearance';
+import { isOwnUploadUrl } from '@/server/uploads';
 import { parseVideoUrl } from '@/lib/shop-video-embed';
 import { findTakenChannel, parseChannelsFromForm, replaceCreatorChannels } from '@/server/services/creator-application';
 import { VIDEO_DONATION_MAX } from '@/server/services/shop/video-donation';
@@ -65,7 +67,7 @@ export async function saveShopBasicsAction(_p: StudioActionState, fd: FormData):
     const tab = text(fd, 'shopDefaultTab');
     if (!['VIDEO', 'SHOP', 'DONATE'].includes(tab)) throw new Error('첫 화면 탭을 골라 주세요.');
     const margin = text(fd, 'shopMarginPreset');
-    if (margin && !isSiteImageSelection('margin', margin)) throw new Error('여백 이미지를 다시 골라 주세요.');
+    if (fd.has('shopMarginPreset') && margin && !isSiteImageSelection('margin', margin) && !isShopMarginPreset(margin) && !isOwnUploadUrl(margin)) throw new Error('여백 이미지를 다시 골라 주세요.');
     const minRaw = text(fd, 'shopDonationMin').replace(/[,\s원]/g, '');
     if (!/^\d{3,7}$/.test(minRaw)) throw new Error('영상 후원 최소 금액을 숫자로 입력해 주세요. (1,000원 이상)');
     const min = BigInt(minRaw);
@@ -82,7 +84,7 @@ export async function saveShopBasicsAction(_p: StudioActionState, fd: FormData):
     }
     const data = {
       shopDefaultTab: tab,
-      shopMarginPreset: margin || null,
+      ...(fd.has('shopMarginPreset') ? { shopMarginPreset: margin || null } : {}),
       shopVideoDonation: fd.get('shopVideoDonation') != null,
       shopDonationMin: min,
       shopDonationPresets: presets.length ? presets.join(',') : null,
@@ -90,6 +92,30 @@ export async function saveShopBasicsAction(_p: StudioActionState, fd: FormData):
     await prisma.creatorProfile.update({ where: { id: creatorId }, data });
     refreshShop(code);
     return { ok: true, message: '샵 설정을 저장했습니다.' };
+  });
+}
+
+/** 샵 꾸미기는 기본 설정과 별도로 저장하며 본인 샵만 수정한다. */
+export async function saveShopAppearanceAction(_p: StudioActionState, fd: FormData): Promise<StudioActionState> {
+  return withShop(async ({ creatorId, code }) => {
+    if (!fd.has('shopBanner') || !fd.has('shopMargin')) throw new Error('배너와 여백 이미지를 선택해 주세요.');
+    const current = await prisma.creatorProfile.findUniqueOrThrow({ where: { id: creatorId }, select: { bannerUrl: true } });
+    const banner = text(fd, 'shopBanner');
+    const margin = text(fd, 'shopMargin');
+    // 기존 프로필 설정에서 등록한 배너는 유지할 수 있다. 새 직접 이미지는 업로드 저장소만 허용한다.
+    if (banner && banner !== current.bannerUrl && !isShopBannerUrl(banner) && !isOwnUploadUrl(banner)) {
+      throw new Error('배너는 기본 이미지에서 고르거나 직접 업로드해 주세요.');
+    }
+    if (margin && !isShopMarginPreset(margin) && !isSiteImageSelection('margin', margin) && !isOwnUploadUrl(margin)) {
+      throw new Error('여백 이미지는 기본 이미지에서 고르거나 직접 업로드해 주세요.');
+    }
+    await prisma.creatorProfile.update({ where: { id: creatorId }, data: { bannerUrl: banner || null, shopMarginPreset: margin || null } });
+    refreshShop(code);
+    for (const page of ['account', 'cart', 'how-it-works', 'login', 'messages', 'notifications', 'orders', 'signup', 'support', 'talk']) {
+      revalidatePath(`/c/${code}/${page}`);
+    }
+    revalidatePath('/studio/settings');
+    return { ok: true, message: '샵 배너와 여백 이미지를 저장했습니다.' };
   });
 }
 

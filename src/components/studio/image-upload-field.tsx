@@ -18,6 +18,8 @@ export function ImageUploadField({
   hint,
   aspect = 'wide',
   uploadOnly = false,
+  onValueChange,
+  onBusyChange,
 }: {
   name: string;
   defaultValue?: string;
@@ -26,6 +28,8 @@ export function ImageUploadField({
   aspect?: 'wide' | 'square';
   /** 외부 주소 입력을 받지 않고 파일 올리기만 허용한다 (다른 회원에게 그대로 보이는 이미지) */
   uploadOnly?: boolean;
+  onValueChange?: (value: string) => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [value, setValue] = React.useState(defaultValue);
   const [mode, setMode] = React.useState<'upload' | 'url'>(uploadOnly ? 'upload' : 'url');
@@ -35,6 +39,7 @@ export function ImageUploadField({
 
   const upload = async (file: File) => {
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     try {
       const fd = new FormData();
@@ -46,10 +51,12 @@ export function ImageUploadField({
         return;
       }
       setValue(data.url);
+      onValueChange?.(data.url);
     } catch {
       setError('업로드 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -79,6 +86,7 @@ export function ImageUploadField({
           <input
             ref={fileRef}
             type="file"
+            aria-label={label}
             accept="image/png,image/jpeg,image/webp,image/gif"
             className="hidden"
             onChange={(e) => {
@@ -100,7 +108,7 @@ export function ImageUploadField({
         <input
           value={value}
           aria-label={label}
-          onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => { setValue(e.target.value); onValueChange?.(e.target.value); }}
           placeholder="https:// 또는 /uploads/... 경로"
           className="h-11 w-full rounded-xl border border-ink-200 px-3.5 text-[14px] outline-none transition-colors focus:border-brand-400"
         />
@@ -124,6 +132,7 @@ export function ImageUploadField({
             type="button"
             onClick={() => {
               setValue('');
+              onValueChange?.('');
               if (fileRef.current) fileRef.current.value = '';
             }}
             className="flex items-center gap-1 rounded-lg border border-ink-200 px-2.5 py-1.5 text-[12px] font-bold text-ink-500 hover:bg-ink-50"

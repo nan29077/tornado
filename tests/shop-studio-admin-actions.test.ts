@@ -4,6 +4,7 @@ import { resetDb, seedBasics, type Fixture } from './helpers';
 import { newId } from '@/lib/id';
 import { parseProductForm, saveProduct } from '@/server/services/shop/catalog';
 import { addToCart, placeOrder } from '@/server/services/shop/orders';
+import { shopAppearanceUrl } from '@/lib/shop-appearance';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
@@ -61,6 +62,31 @@ async function adminProduct() {
 }
 
 describe('샵 기본 설정', () => {
+  it('배너·여백 선택과 업로드 저장은 본인 샵에만 적용되고 기본 설정 저장 시 유지된다', async () => {
+    const banner = shopAppearanceUrl('banner', 'cloud-post');
+    const saved = await studio.saveShopAppearanceAction(P, form({ shopBanner: banner, shopMargin: 'shop-moon-dream' }));
+    expect(saved.ok, saved.message).toBe(true);
+    expect(await prisma.creatorProfile.findUniqueOrThrow({ where: { id: fx.creatorId } })).toMatchObject({ bannerUrl: banner, shopMarginPreset: 'shop-moon-dream' });
+    expect(await prisma.creatorProfile.findUniqueOrThrow({ where: { id: other.creatorId } })).toMatchObject({ bannerUrl: null, shopMarginPreset: null });
+    await studio.saveShopBasicsAction(P, form({ shopDefaultTab: 'VIDEO', shopDonationMin: '1000' }));
+    expect(await prisma.creatorProfile.findUniqueOrThrow({ where: { id: fx.creatorId } })).toMatchObject({ bannerUrl: banner, shopMarginPreset: 'shop-moon-dream' });
+    const upload = `/api/media/${'a'.repeat(32)}.webp`;
+    expect((await studio.saveShopAppearanceAction(P, form({ shopBanner: upload, shopMargin: upload }))).ok).toBe(true);
+    expect(await prisma.creatorProfile.findUniqueOrThrow({ where: { id: fx.creatorId } })).toMatchObject({ bannerUrl: upload, shopMarginPreset: upload });
+    expect((await studio.saveShopAppearanceAction(P, form({ shopBanner: '', shopMargin: '' }))).ok).toBe(true);
+    expect(await prisma.creatorProfile.findUniqueOrThrow({ where: { id: fx.creatorId } })).toMatchObject({ bannerUrl: null, shopMarginPreset: null });
+  });
+
+  it('이미지 선택 조작·외부 주소·누락과 비로그인 수정을 거절한다', async () => {
+    for (const bad of ['https://untrusted.example/banner.png', '//untrusted.example/a.png', '/shop-images/banner/unknown-v1.webp', '/api/media/../../other.png', 'javascript:alert(1)']) {
+      expect((await studio.saveShopAppearanceAction(P, form({ shopBanner: bad, shopMargin: '' }))).ok).toBe(false);
+      expect((await studio.saveShopAppearanceAction(P, form({ shopBanner: '', shopMargin: bad }))).ok).toBe(false);
+    }
+    expect((await studio.saveShopAppearanceAction(P, form({ shopBanner: '' }))).ok).toBe(false);
+    session.creator = null;
+    expect((await studio.saveShopAppearanceAction(P, form({ shopBanner: '', shopMargin: '' }))).ok).toBe(false);
+  });
+
   it('정상 저장, 잘못된 탭·최소금액·추천금액 거절', async () => {
     const ok = await studio.saveShopBasicsAction(P, form({ shopDefaultTab: 'SHOP', shopMarginPreset: 'clouds', shopDonationMin: '2,000', shopDonationPresets: '2000,5000', shopVideoDonation: 'on' }));
     expect(ok.ok, ok.message).toBe(true);

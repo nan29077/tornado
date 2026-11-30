@@ -60,7 +60,10 @@ export function SiteMarginPreview({ preset }: { preset: string }) {
 }
 
 /** 공개 화면의 본문과 메뉴 바깥에 표시하는 장식. */
-export function CreatorDonateBackdrop({ preset, publicPage = false }: { preset: string; publicPage?: boolean }) {
+export function CreatorDonateBackdrop({ preset, publicPage = false, imageUrl }: { preset: string; publicPage?: boolean; imageUrl?: string }) {
+  if (imageUrl) {
+    return <div aria-hidden="true" data-donation-margin-scene data-shop-margin-image={imageUrl} className={styles.shopScene} style={{ '--shop-margin-image': `url("${imageUrl}")` } as CSSProperties} />;
+  }
   const classic = preset === CLASSIC_MARGIN_IMAGE;
   const classicPublic = classic && publicPage;
   const airy = isAiryMarginImage(preset);

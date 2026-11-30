@@ -11,6 +11,7 @@ import { WebDonationPanel } from '@/components/public/web-donation-panel';
 import { WebDonationPinPanel } from '@/components/public/web-donation-pin-panel';
 import { CreatorDonateShell } from '@/components/public/creator-donate-shell';
 import { defaultBannerFor } from '@/lib/banners';
+import { isShopBannerUrl } from '@/lib/shop-appearance';
 import { siteImageUrl } from '@/lib/site-images';
 import { getSiteImageSelection } from '@/server/services/site-images';
 import { maskDisplayName } from '@/components/public/mask';
@@ -54,7 +55,7 @@ export const dynamic = 'force-dynamic';
  * 화면 구조는 같은 계열 서비스인 **나눔플러스 후원 페이지**와 같은 결로 맞춘다.
  *  - 크림색 바탕 위에 흰 카드를 얹고, 모서리는 크게(2rem) 깎는다.
  *  - 상단은 라운드 히어로 배너, 그 아래로 **겹쳐 올라오는 프로필 카드**가 후원 행동을 받는다.
- *  - PC 는 화면을 넓게 벌리지 않고 700px 패널 + 우측 플로팅 레일로 앉힌다(CreatorDonateShell).
+ *  - PC 는 700px 패널을 가운데 두고 메뉴는 화면 오른쪽의 세로 중앙에 고정한다(CreatorDonateShell).
  *
  * 다만 페이지의 성격은 그대로다. 방송·프로필에 붙는 "크리에이터 자신의 링크"로 보여야 하므로
  * 도네이도 브랜드는 PC 헤더와 하단 풋터에 서비스 표기로만 남기고, 화면의 주인은 크리에이터다.
@@ -194,6 +195,7 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
 
   const route = creator.moRoutes[0] ?? null;
   const bannerUrl = creator.bannerUrl ?? siteImageUrl('banner', banner) ?? defaultBannerFor(creator.id);
+  const brandedBanner = isShopBannerUrl(bannerUrl);
 
   /**
    * SNS 링크와 라이브 상태.
@@ -312,40 +314,42 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
       <section className="relative mt-4 min-h-[250px] overflow-hidden rounded-[1.5rem] shadow-card sm:mt-5 sm:min-h-[320px] sm:rounded-[2rem]">
         {/* 크리에이터 배너 (미설정 시 기본 배너 5종 중 크리에이터별 고정 적용) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={bannerUrl} alt="" width={1774} height={887} fetchPriority="high" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center" />
+        <img src={bannerUrl} alt="" width={1774} height={887} fetchPriority="high" className={`pointer-events-none w-full object-cover ${brandedBanner ? 'relative aspect-[3/1] sm:absolute sm:inset-0 sm:h-full' : 'absolute inset-0 h-full'}`} style={{ objectPosition: brandedBanner ? 'right center' : 'center' }} />
         {/*
           대각선 그러데이션. 나눔플러스는 기관 테마색을 깔지만, 도네이도 브랜드는 노랑이라
           흰 글자를 얹으면 대비가 무너진다. 먹색을 주로 쓰고 끝자락에만 브랜드 색을 섞는다.
         */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0"
+          className={`pointer-events-none absolute inset-0 ${brandedBanner ? 'hidden sm:block' : ''}`}
           style={{
             background:
-              'linear-gradient(110deg, rgba(23,22,26,0.90) 0%, rgba(23,22,26,0.66) 46%, rgba(160,106,0,0.30) 80%)',
+              brandedBanner
+                ? 'linear-gradient(90deg, rgba(255,249,236,0.96) 0%, rgba(255,249,236,0.70) 48%, rgba(255,249,236,0.04) 85%)'
+                : 'linear-gradient(110deg, rgba(23,22,26,0.90) 0%, rgba(23,22,26,0.66) 46%, rgba(160,106,0,0.30) 80%)',
           }}
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-ink-900/45 to-transparent"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t to-transparent ${brandedBanner ? 'hidden from-warm-50/60 sm:block' : 'from-ink-900/45'}`}
         />
 
-        <div className="relative z-10 flex min-h-[250px] flex-col justify-end px-5 pt-12 pb-16 text-white sm:min-h-[320px] sm:px-9 sm:pb-20">
+        <div className={`relative z-10 flex flex-col justify-end px-5 pb-16 sm:min-h-[320px] sm:px-9 sm:pb-20 ${brandedBanner ? 'bg-warm-50 pt-5 text-ink-900 sm:bg-transparent sm:pt-12' : 'min-h-[250px] pt-12 text-white'}`}>
           {/*
             ON AIR 표시는 **프로필 카드의 아바타 아래**에만 둔다.
             예전에는 히어로에도 같은 배지를 띄웠는데, 아바타 옆 배지와 나란히 보여
             같은 것이 두 번 붙은 것처럼 읽혔다. 스크롤 중에도 보이는 상단 헤더 배지는 셸에 있다.
           */}
-          <span className="mb-4 w-fit rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11.5px] font-bold backdrop-blur">
+          <span className={`mb-4 w-fit rounded-full border px-3 py-1.5 text-[11.5px] font-bold backdrop-blur ${brandedBanner ? 'border-brand-300 bg-white/75' : 'border-white/25 bg-white/15'}`}>
             문자 한 통으로 보내는 응원
           </span>
 
-          <h1 className="text-[27px] leading-tight font-black tracking-[-0.035em] drop-shadow-sm sm:text-[34px]">
+          <h1 className={`text-[27px] leading-tight font-black tracking-[-0.035em] sm:text-[34px] ${brandedBanner ? 'sm:max-w-[70%]' : 'drop-shadow-sm'}`}>
             {creator.displayName} 님에게
             <br />
             응원을 보내세요
           </h1>
-          <p className="mt-3 text-[13px] leading-relaxed text-white/85 drop-shadow-sm sm:text-[14.5px]">
+          <p className={`mt-3 text-[13px] leading-relaxed sm:text-[14.5px] ${brandedBanner ? 'text-ink-600 sm:max-w-[70%]' : 'text-white/85 drop-shadow-sm'}`}>
             문자 1건당 {formatWon(creator.donationAmount)}. 결제가 끝나면 방송 화면과 유튜브 채팅에 내 메시지가
             표시됩니다.
           </p>

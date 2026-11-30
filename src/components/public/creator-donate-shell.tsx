@@ -9,6 +9,8 @@ import { Logo } from '@/components/brand/logo';
 import { CreatorDonateBackdrop } from './creator-donate-backdrop';
 import { getSiteImageSelection } from '@/server/services/site-images';
 import { isSiteImageSelection } from '@/lib/site-images';
+import { shopMarginImageUrl } from '@/lib/shop-appearance';
+import { isOwnUploadUrl } from '@/server/uploads';
 import { attributeFanByCreatorCode } from '@/server/services/creator-fans';
 import { SOCIAL_PROVIDERS, socialProviderStatus, SOCIAL_LABEL } from '@/server/adapters/social';
 
@@ -17,7 +19,7 @@ import { SOCIAL_PROVIDERS, socialProviderStatus, SOCIAL_LABEL } from '@/server/a
  *
  * 같은 계열 서비스인 **나눔플러스 후원 페이지와 같은 화면 구조**를 따른다.
  *  - 바탕은 크림색(warm). 흰 카드를 얹었을 때 카드가 떠 보이게 하는 것이 목적이다.
- *  - PC 에서는 화면 전체를 쓰지 않고 **700px 패널 한 장 + 우측 104px 플로팅 레일**로 앉힌다.
+ *  - PC 에서는 700px 패널을 가운데 두고, 104px 메뉴를 화면 오른쪽 세로 중앙에 고정한다.
  *  - 모바일에서는 패널 장식을 모두 걷고 한 컬럼으로 흐른다. 하단은 고정 CTA 가 차지한다.
  *
  * 이 화면의 절대 규칙 — **밖으로 나가는 길을 두지 않는다.**
@@ -37,7 +39,7 @@ export interface CreatorShellProfile {
   description: string | null;
   /** 방송 중이면 라이브 주소. 아니면 null */
   liveUrl: string | null;
-  /** 도네이도 샵 여백 이미지 프리셋 (없으면 사이트 기본 여백 — 지금과 동일) */
+  /** 도네이도 샵 여백 프리셋 또는 직접 업로드 URL (없으면 사이트 기본 여백) */
   marginPreset?: string | null;
 }
 
@@ -179,6 +181,9 @@ export async function CreatorDonateShell({
     label: SOCIAL_LABEL[p],
     ready: socialProviderStatus(p).ready,
   }));
+  const shopMarginImage = creator.marginPreset
+    ? shopMarginImageUrl(creator.marginPreset) ?? (isOwnUploadUrl(creator.marginPreset) ? creator.marginPreset : undefined)
+    : undefined;
 
   return (
     <div className="relative min-h-dvh bg-warm-50 lg:bg-warm-200">
@@ -198,9 +203,9 @@ export async function CreatorDonateShell({
             'radial-gradient(700px 420px at 82% 12%, rgba(251,185,20,0.16) 0%, rgba(251,185,20,0) 70%), radial-gradient(620px 420px at 12% 88%, rgba(23,22,26,0.07) 0%, rgba(23,22,26,0) 70%)',
         }}
       />
-      <CreatorDonateBackdrop preset={creator.marginPreset && isSiteImageSelection('margin', creator.marginPreset) ? creator.marginPreset : margin} />
+      <CreatorDonateBackdrop preset={creator.marginPreset && isSiteImageSelection('margin', creator.marginPreset) ? creator.marginPreset : margin} imageUrl={shopMarginImage} />
 
-      <div className="relative mx-auto min-h-dvh lg:grid lg:w-fit lg:grid-cols-[700px_104px] lg:items-start lg:gap-4 lg:py-6 xl:gap-5">
+      <div className="relative mx-auto min-h-dvh lg:w-[700px] lg:py-6">
         <div className="min-h-dvh bg-warm-50 lg:w-[700px] lg:rounded-[2rem] lg:border lg:border-white/80 lg:shadow-panel">
           <header className="sticky top-0 z-40 border-b border-warm-300/70 bg-warm-50/95 backdrop-blur lg:static lg:rounded-t-[2rem]">
             <div className="mx-auto flex max-w-[560px] items-center justify-between gap-3 px-4 py-3 lg:max-w-none lg:px-5">
@@ -330,7 +335,7 @@ export async function CreatorDonateShell({
         </div>
 
         {/* PC 우측 플로팅 레일 */}
-        <aside className="sticky top-6 z-30 hidden max-h-[calc(100dvh-3rem)] w-[104px] flex-col items-center overflow-y-auto rounded-[1.75rem] border border-white/90 bg-white/95 px-2.5 py-3.5 shadow-rail backdrop-blur lg:flex">
+        <aside data-shop-menu-rail className="fixed top-1/2 right-4 z-30 hidden max-h-[calc(100dvh-2rem)] w-[104px] -translate-y-1/2 flex-col items-center overflow-y-auto overscroll-contain rounded-[1.75rem] border border-white/90 bg-white/95 px-2.5 py-3.5 shadow-rail backdrop-blur lg:flex">
           <span className="flex w-full shrink-0 flex-col items-center rounded-2xl px-1 py-1.5 text-center">
             <ProfileAvatar
               seed={viewer?.id ?? 'donaido-guest'}

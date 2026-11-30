@@ -1,0 +1,129 @@
+{
+  "generator": "built-in image_gen",
+  "references": [
+    "public/stickers/donaido/cheer.webp",
+    "public/site-images/margin/airy-cloud-post.webp"
+  ],
+  "images": [
+    {
+      "kind": "banner",
+      "id": "cloud-post",
+      "name": "구름 위 응원",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: cream cotton clouds, floating tiny peach hearts and folded fan letters; mascot happily holding a heart-sealed envelope. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "star-mobile",
+      "name": "별빛 모빌",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: warm ivory paper stars and small honey-gold moon mobiles with a little pale lavender accent; mascot quietly catching a glowing star. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "heart-ribbon",
+      "name": "하트 리본",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: flowing peach silk ribbons and soft rounded heart gifts, warm ivory and honey yellow; mascot gently hugging a peach heart. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "flower-garden",
+      "name": "햇살 꽃정원",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: delicate sage leaves and tiny yellow daisies in a soft sunny garden; mascot watering a tiny daisy. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "music-picnic",
+      "name": "음악 피크닉",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: tiny pastel mint records, peach music notes and warm yellow soft clouds; mascot enjoying music with small headphones. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "cozy-cafe",
+      "name": "포근한 카페",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: a cozy miniature cream and light oak cafe, a latte cup and delicate warm window light; mascot waving beside the cup. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "gift-party",
+      "name": "선물 파티",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: small cream and apricot gift boxes, honey ribbons and a few soft confetti stars; mascot presenting a little wrapped gift. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "sunset-sea",
+      "name": "노을 바다",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: a calm pale peach sunset sea with cream seashells, very soft aqua waves; mascot sitting on a little cream cloud enjoying the sea. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "creative-studio",
+      "name": "창작 스튜디오",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: a friendly cream miniature creator studio with a small microphone and warm golden fairy lights; mascot cheerfully singing into a microphone. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "banner",
+      "id": "moon-dream",
+      "name": "달빛 산책",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop cover banner, single wide landscape 3:1 raster image. Reference image 1 is the DONAIDO mascot identity: preserve its honey-yellow fluffy tornado swirl head and tapered swirl body, big dark eyes, peach cheeks, friendly smile; change pose and props to suit scene. Reference image 2 is the exact visual tone: warm cream, honey-gold, peach, airy negative space, soft tactile 3D storybook illustration. Scene: a dreamy soft cream night sky with pale lavender clouds, a butter-yellow crescent moon and tiny golden stars; mascot resting on a crescent moon. Place one small mascot at the outer RIGHT third, fully visible including swirl top and body; place small matching props at left, keep middle 55 percent quiet and light for profile content. Shallow banner crop safe, tasteful detail, gentle light, harmonious natural composition. No text, lettering, logos, watermark, UI or collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "cloud-post",
+      "name": "구름 위 응원",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: cream cotton clouds, floating tiny peach hearts and folded fan letters; mascot happily holding a heart-sealed envelope. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "star-mobile",
+      "name": "별빛 모빌",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: warm ivory paper stars and small honey-gold moon mobiles with a little pale lavender accent; mascot quietly catching a glowing star. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "heart-ribbon",
+      "name": "하트 리본",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: flowing peach silk ribbons and soft rounded heart gifts, warm ivory and honey yellow; mascot gently hugging a peach heart. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "flower-garden",
+      "name": "햇살 꽃정원",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: delicate sage leaves and tiny yellow daisies in a soft sunny garden; mascot watering a tiny daisy. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "music-picnic",
+      "name": "음악 피크닉",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: tiny pastel mint records, peach music notes and warm yellow soft clouds; mascot enjoying music with small headphones. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "cozy-cafe",
+      "name": "포근한 카페",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: a cozy miniature cream and light oak cafe, a latte cup and delicate warm window light; mascot waving beside the cup. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "gift-party",
+      "name": "선물 파티",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: small cream and apricot gift boxes, honey ribbons and a few soft confetti stars; mascot presenting a little wrapped gift. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "sunset-sea",
+      "name": "노을 바다",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: a calm pale peach sunset sea with cream seashells, very soft aqua waves; mascot sitting on a little cream cloud enjoying the sea. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "creative-studio",
+      "name": "창작 스튜디오",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: a friendly cream miniature creator studio with a small microphone and warm golden fairy lights; mascot cheerfully singing into a microphone. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    },
+    {
+      "kind": "margin",
+      "id": "moon-dream",
+      "name": "달빛 산책",
+      "prompt": "Use case: stylized-concept. Create a NEW creator-shop PAGE MARGIN BACKGROUND, one single landscape 3:2 raster image. Reference image 1 is the DONAIDO mascot identity: retain honey-yellow fluffy tornado swirl head and tapered body, large dark eyes, peach cheeks and friendly expression; adapt pose. Reference image 2 is the tone and layout reference: warm cream, honey-gold, peach, airy tactile 3D storybook illustration. Scene: a dreamy soft cream night sky with pale lavender clouds, a butter-yellow crescent moon and tiny golden stars; mascot resting on a crescent moon. This is a decorative background for the LEFT and RIGHT margins surrounding a central webpage. Keep central 65 percent almost blank warm ivory, no central subject. Along outermost left and right edges arrange small matching props and clouds at varied heights; one small fully visible mascot near LEFT edge at 35 percent image height and another near RIGHT edge at 75 percent height, each at most 13 percent image width. Keep all interesting elements within outer 15 percent horizontal strips so they remain visible next to the central page. Elegant sparse decor, subtle shadows, gentle cream lighting, low contrast, no busy pattern. No text, letters, numbers, logo, watermark, frames, UI, collage. Opaque background."
+    }
+  ]
+}

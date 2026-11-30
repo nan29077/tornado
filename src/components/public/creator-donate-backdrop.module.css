@@ -2,6 +2,10 @@
   display: none;
 }
 
+.shopScene {
+  display: none;
+}
+
 .preview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -22,8 +26,34 @@
 
 /* 좌우 장면은 각각 여백 전체를 채우고 가운데 본문과 메뉴의 자리를 비운다. */
 @media (min-width: 1024px) {
+  .shopScene {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 700px minmax(0, 1fr);
+    pointer-events: none;
+    user-select: none;
+    background: #fff6e5;
+  }
+
+  .shopScene::before,
+  .shopScene::after {
+    content: '';
+    background: var(--shop-margin-image) left center / auto 100% no-repeat;
+  }
+
+  .shopScene::before {
+    grid-column: 1;
+  }
+
+  .shopScene::after {
+    grid-column: 3;
+    background-position: right center;
+  }
+
   .scene {
-    --site-content-width: 824px;
+    --site-content-width: 700px;
     position: fixed;
     inset: 0;
     z-index: 0;
@@ -105,7 +135,7 @@
 
 @media (min-width: 1024px) and (max-width: 1279px) {
   .scene:not(.publicPage) {
-    --site-content-width: 820px;
+    --site-content-width: 700px;
   }
 
   .scene .panel {
@@ -133,7 +163,8 @@
 }
 
 @media print {
-  .scene {
+  .scene,
+  .shopScene {
     display: none;
   }
 }

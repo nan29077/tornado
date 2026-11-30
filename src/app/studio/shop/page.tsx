@@ -18,7 +18,10 @@ import { getShopVideos } from '@/server/services/shop/videos';
 import { listShopProducts, sellerInfoMissing } from '@/server/services/shop/catalog';
 import { listCreatorVideoTags } from '@/server/services/shop/video-products';
 import { VideoTagEditor, type CurrentVideoTag, type TagProductOption } from '@/components/studio/video-tag-editor';
-import { SITE_IMAGE_PRESETS, CLASSIC_MARGIN_IMAGE } from '@/lib/site-images';
+import { ShopAppearanceEditor } from '@/components/studio/shop-appearance-editor';
+import { defaultBannerFor } from '@/lib/banners';
+import { siteImageUrl } from '@/lib/site-images';
+import { getSiteImageSelection } from '@/server/services/site-images';
 import { SHOP_VIDEO_PLATFORM_LABEL } from '@/lib/shop-video-embed';
 import { formatNumber, formatWon } from '@/lib/money';
 
@@ -52,6 +55,7 @@ export default async function StudioShopPage() {
   const missing = sellerInfoMissing(creator);
   const channelRows = creator.channels.map((c) => ({ platform: c.platform, url: c.url, title: c.title ?? '', followers: c.followerCount != null ? String(c.followerCount) : '' }));
   const primaryIndex = Math.max(0, creator.channels.findIndex((c) => c.isPrimary));
+  const [siteBanner, siteMargin] = await Promise.all([getSiteImageSelection('banner'), getSiteImageSelection('margin')]);
 
   return (
     <>
@@ -73,6 +77,18 @@ export default async function StudioShopPage() {
 
       <div className="space-y-6">
         <section>
+          <SectionTitle title="샵 꾸미기" description="도네이도 캐릭터와 어우러지는 배너·여백 이미지 10종을 각각 고르거나, 내 이미지를 직접 올려 보세요." />
+          <Card>
+            <ShopAppearanceEditor
+              banner={creator.bannerUrl ?? ''}
+              margin={creator.shopMarginPreset ?? ''}
+              defaultBanner={siteImageUrl('banner', siteBanner) ?? defaultBannerFor(creator.id)}
+              defaultMargin={siteMargin}
+              creatorName={creator.displayName}
+            />
+          </Card>
+        </section>
+        <section>
           <SectionTitle title="기본 설정" />
           <Card>
             <ActionForm action={saveShopBasicsAction} submitLabel="저장">
@@ -82,17 +98,6 @@ export default async function StudioShopPage() {
                     <option value="VIDEO">영상</option>
                     <option value="SHOP">쇼핑</option>
                     <option value="DONATE">문자후원</option>
-                  </Select>
-                </Field>
-                <Field label="PC 여백 이미지" hint="PC 화면 양옆 여백 그림. 비우면 사이트 기본값을 따릅니다.">
-                  <Select name="shopMarginPreset" defaultValue={creator.shopMarginPreset ?? ''}>
-                    <option value="">사이트 기본값</option>
-                    <option value={CLASSIC_MARGIN_IMAGE}>클래식 도네이도</option>
-                    {SITE_IMAGE_PRESETS.margin.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
                   </Select>
                 </Field>
                 <Field label="영상 후원 최소 금액(원)">
