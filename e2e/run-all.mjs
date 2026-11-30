@@ -32,6 +32,7 @@ const SCRIPTS = [
   ['video-sticker', '영상 상품 · 유튜브 API 관리'],
   ['overlay-ladder', '금액별 후원 연출 단계'],
   ['donor-experience', '후원자 화면 · 답글 · 반응형'],
+  ['mobile-scroll', '모바일 고정 버튼 · 스크롤 성능', { keepData: true }],
 ];
 
 const argv = process.argv.slice(2);

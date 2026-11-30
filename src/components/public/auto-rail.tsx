@@ -114,24 +114,35 @@ export function AutoRail({
     let hover = false;
     let holding = false;
     let focused = false;
-    let visible = true;
+    let visible = false;
     let resumeAt = 0;
     // 코드가 마지막으로 넣은 스크롤 위치 · 사람이 마지막으로 스크롤한 시각
     let written = -1;
     let userAt = 0;
 
-    const span = () => clone.offsetLeft - first.offsetLeft;
+    // 크기는 바뀔 때만 읽는다. 매 프레임 offsetLeft/clientWidth를 읽으면 여러 선반의
+    // scrollLeft 쓰기와 교차해 모바일에서 불필요한 레이아웃 계산을 반복한다.
+    let width = 0;
+    let viewportWidth = 0;
+    const measure = () => {
+      width = clone.offsetLeft - first.offsetLeft;
+      viewportWidth = scroller.clientWidth;
+    };
+    measure();
+    const sizeObserver = new ResizeObserver(measure);
+    sizeObserver.observe(scroller);
+    sizeObserver.observe(first);
     const later = () => { resumeAt = performance.now() + 2500; };
     // 같은 모양이 w 간격으로 (1 + CLONES)번 있으니, 위치를 [lo, lo + w) 안에 두면 양옆에 같은 여유가 남는다.
     // 쉬지 않고 계속 넘겨도 이 여유(약 1.5묶음)를 다 쓰기 전에는 끝에 닿지 않는다.
-    const lo = (w: number) => Math.max(0, (CLONES * w - scroller.clientWidth) / 2);
+    const lo = (w: number) => Math.max(0, (CLONES * w - viewportWidth) / 2);
     const write = (v: number) => {
       written = v;
       scroller.scrollLeft = v;
     };
 
     nudgeRef.current = (dir) => {
-      if (span() <= 0) return;
+      if (width <= 0) return;
       target = (target ?? pos) + dir * step();
       later();
     };
@@ -146,7 +157,7 @@ export function AutoRail({
       raf = requestAnimationFrame(tick);
       const dt = last ? Math.min(t - last, 64) : 0;
       last = t;
-      const w = span();
+      const w = width;
       if (w <= 0) return;
       // 사용자가 직접 넘겼으면 그 위치에서 이어 간다
       if (target == null && Math.abs(scroller.scrollLeft - pos) > 2) pos = scroller.scrollLeft;
@@ -180,7 +191,19 @@ export function AutoRail({
       }
       if (Math.abs(scroller.scrollLeft - pos) >= 0.5) write(pos);
     };
-    raf = requestAnimationFrame(tick);
+    // 화면 밖이거나 백그라운드일 때는 프레임 콜백 자체를 멈춘다.
+    const updateAnimation = () => {
+      if (visible && !document.hidden) {
+        if (!raf) {
+          last = 0;
+          raf = requestAnimationFrame(tick);
+        }
+      } else {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        last = 0;
+      }
+    };
 
     const onEnter = (e: PointerEvent) => { if (e.pointerType === 'mouse') hover = true; };
     const onLeave = (e: PointerEvent) => { if (e.pointerType === 'mouse') { hover = false; later(); } };
@@ -208,12 +231,18 @@ export function AutoRail({
     scroller.addEventListener('scroll', onScroll, { passive: true });
     scroller.addEventListener('focusin', onFocusIn);
     scroller.addEventListener('focusout', onFocusOut);
-    const io = new IntersectionObserver(([entry]) => { visible = entry?.isIntersecting ?? true; });
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? false;
+      updateAnimation();
+    });
     io.observe(scroller);
+    document.addEventListener('visibilitychange', updateAnimation);
 
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
+      sizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', updateAnimation);
       nudgeRef.current = null;
       wrap.removeEventListener('pointerenter', onEnter);
       wrap.removeEventListener('pointerleave', onLeave);
