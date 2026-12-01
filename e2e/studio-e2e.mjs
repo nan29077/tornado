@@ -107,8 +107,18 @@ try {
   r.ok('새 브라우저 소스 URL 이 발급된다', ov.includes('새 브라우저 소스 URL을 발급했습니다'), ov.slice(0, 200));
   r.ok('발급 직후 1회만 표시된다는 안내', ov.includes('이 값은 지금 한 번만 표시됩니다'));
 
-  // 알림 꾸미기 (효과 · 테마 · TTS)
-  r.ok('효과 선택 섹션', ov.includes('효과 선택'));
+  // 알림 꾸미기 (캐릭터·효과 · 테마 · TTS)
+  // 2026-12-01 오버레이 화면 개편: 상세 설정(테마·TTS)과 금액별 연출(고급 설정)은 접힘 영역 안에 있고,
+  // 효과는 대표 캐릭터만 먼저 보이고 [전체 효과 보기]를 눌러야 7종이 모두 보인다.
+  await p.evaluate(() => document.querySelectorAll('details').forEach((d) => d.setAttribute('open', '')));
+  {
+    const allBtn = p.getByRole('button', { name: '전체 효과 보기' });
+    // 미리보기 화면이 버튼 위에 겹칠 수 있어 버튼을 직접 누른다(사용자가 누른 것과 같은 동작)
+    if (await allBtn.count()) await allBtn.first().evaluate((el) => el.click());
+  }
+  await p.waitForTimeout(400);
+  ov = await bodyText(p);
+  r.ok('캐릭터·효과 섹션', ov.includes('캐릭터 · 효과'));
   {
     const miss = missingOf(ov, ['기본', '하트', '별', '코인', '폭죽', '꽃가루', '없음']);
     r.ok('효과 7종', miss.length === 0, miss.join(','));

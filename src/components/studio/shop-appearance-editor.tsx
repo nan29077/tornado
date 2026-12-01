@@ -54,7 +54,7 @@ export function ShopAppearanceEditor({ banner, margin, defaultBanner, defaultMar
       </fieldset>
       <input type="hidden" name="shopBanner" value={bannerValue} />
       <input type="hidden" name="shopMargin" value={marginValue} />
-      {state.message ? <p role={state.ok ? 'status' : 'alert'} className={cx('rounded-xl px-3 py-2 text-[13px]', state.ok ? 'bg-brand-50 text-brand-800' : 'bg-danger-50 text-danger-700')}>{state.message}</p> : null}
+      {state.message ? <p role={state.ok ? 'status' : 'alert'} className={cx('rounded-xl px-3 py-2 text-[13px]', state.ok ? 'bg-brand-50 text-brand-800' : 'bg-danger-50 text-danger-600')}>{state.message}</p> : null}
       <button type="submit" disabled={pending || bannerBusy || marginBusy} className="min-h-11 rounded-xl bg-brand-400 px-5 py-2.5 text-[14px] font-extrabold text-ink-900 transition hover:bg-brand-500 disabled:cursor-wait disabled:opacity-50">
         {bannerBusy || marginBusy ? '이미지 업로드 중…' : pending ? '저장 중…' : '배너·여백 이미지 저장'}
       </button>
