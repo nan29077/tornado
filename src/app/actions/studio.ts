@@ -22,7 +22,7 @@ import { imageUrlSchema } from '@/lib/image-url';
 import { loadBannedWords } from '@/server/services/donation-flow';
 import { THANKS_MT_MAX_LENGTH, THANKS_MT_VARIABLES } from '@/server/services/mt-templates';
 import { bannedNeedle, filterContent } from '@/server/services/content-filter';
-import { getYouTubeAdapter } from '@/server/adapters/youtube';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 import {
   ensureYouTubeAccessToken,
   resolveActiveBroadcast,
@@ -300,7 +300,12 @@ export async function refreshYouTubeBroadcastAction(
       return { ok: false, message: '유튜브 연결 권한이 해제되었습니다. 채널을 다시 연결해 주세요.' };
     }
 
-    const adapter = getYouTubeAdapter();
+    const runtime = await resolveYouTubeRuntime();
+    if (!runtime.adapter) return { ok: false, message: '유튜브 연동이 아직 준비되지 않았습니다.' };
+    if (conn.provider !== runtime.mode) {
+      return { ok: false, message: '유튜브 연동 방식이 바뀌었습니다. 채널을 다시 연결해 주세요.' };
+    }
+    const adapter = runtime.adapter;
 
     // 갱신 로직은 services/youtube-connection.ts 한 곳에만 둔다.
     // 예전에는 이 화면·후원 송출·게임 공유 세 곳에 복제되어 있어, 동시에 호출되면

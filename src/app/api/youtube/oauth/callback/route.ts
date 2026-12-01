@@ -3,7 +3,7 @@ import { newId } from '@/lib/id';
 import { encrypt } from '@/lib/crypto';
 import { logger } from '@/lib/logger';
 import { requireCreator } from '@/server/auth';
-import { getYouTubeAdapter } from '@/server/adapters/youtube';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 import { consumeYouTubeOAuthState, hasRequiredScope } from '@/server/services/youtube-connection';
 
 export const runtime = 'nodejs';
@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic';
  *  - state 가 서명된 형태(`creatorId.signature`)면 서명도 함께 확인한다.
  *  - access/refresh 토큰은 평문 저장하지 않고 암호화해 보관하며 로그에 남기지 않는다.
  *
- * 현재는 mock 어댑터가 동작하며, 실제 구글 연동은 OAuth 클라이언트 승인 후 어댑터 교체로 전환된다.
+ * 어댑터는 관리자 설정으로 정해진다(services/youtube-settings.ts). OAuth 클라이언트를 등록하고 실연동을 켜면
+ * 실제 구글 로그인으로 바뀌고, 그 전에는 모의 연동이다. 연결에는 어떤 어댑터로 만들었는지(provider)를 남긴다.
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -48,7 +49,11 @@ export async function GET(req: Request) {
   const creatorId = stateResult.creatorId;
 
   try {
-    const adapter = getYouTubeAdapter();
+    const runtime = await resolveYouTubeRuntime();
+    if (!runtime.adapter) return back('youtube=unavailable');
+    // 모의 동의 화면의 code 가 실연동 환경에서 통과하지 못하게 한다.
+    if (runtime.mode !== 'mock' && code.startsWith('mock-')) return back('youtube=invalid');
+    const adapter = runtime.adapter;
 
     const exchanged = await adapter.exchangeCode(code);
     if (!exchanged.ok || !exchanged.data) {
@@ -69,6 +74,7 @@ export async function GET(req: Request) {
     const channel = channelRes.data;
 
     const common = {
+      provider: runtime.mode,
       channelId: channel.channelId,
       channelTitle: channel.title,
       channelThumb: channel.thumbnailUrl ?? null,
@@ -97,7 +103,7 @@ export async function GET(req: Request) {
 
     const before = await prisma.youTubeConnection.findUnique({
       where: { creatorId },
-      select: { id: true, refreshTokenEnc: true },
+      select: { id: true, refreshTokenEnc: true, provider: true },
     });
 
     /**
@@ -106,7 +112,9 @@ export async function GET(req: Request) {
      * 이 경우를 통과시켜, 재동의라 refresh token 이 오지 않은 재연결이 "연결됨"으로 저장되고
      * 약 1시간 뒤 갱신 실패로 끊겼다. 보존할 값이 실제로 있을 때만 refresh token 없이 진행한다.
      */
-    if (!refreshTokenEnc && !before?.refreshTokenEnc) {
+    // 다른 방식(모의 ↔ 실연동)으로 만든 연결의 refresh token 은 보존할 가치가 없다.
+    const keepable = Boolean(before?.refreshTokenEnc) && before?.provider === runtime.mode;
+    if (!refreshTokenEnc && !keepable) {
       logger.warn('유튜브 최초 연결에 refresh token 이 없습니다.', { creatorId });
       return back('youtube=no_refresh_token');
     }

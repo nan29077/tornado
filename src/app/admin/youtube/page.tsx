@@ -6,7 +6,6 @@ import { shortId } from '@/components/admin/mask';
 import { prisma } from '@/server/db';
 import { disconnectYouTube } from '@/app/actions/admin/broadcast';
 import { getYouTubeQuotaUsage } from '@/server/services/broadcast-dispatch';
-import { env } from '@/lib/env';
 import { formatNumber } from '@/lib/money';
 import { formatKst, kstStartOfDay } from '@/lib/datetime';
 import { deliveryStatusLabel } from '@/lib/labels';
@@ -14,6 +13,7 @@ import type { YouTubeConnectionStatus } from '@/generated/prisma/enums';
 import { requireAdminPage } from '@/server/admin-guard';
 import { YouTubeAdminTabs } from '@/components/admin/youtube-tabs';
 import { resolveYouTubeApiKey } from '@/server/services/youtube-api';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +41,7 @@ export default async function AdminYouTubePage() {
 
   const todayStart = kstStartOfDay();
 
+  const runtime = await resolveYouTubeRuntime();
   const [connections, connectionTotal, quota, recentFailures, todayDeliveries, broadcasts, apiKey] = await Promise.all([
     /**
      * [YT-LIST] 예전에는 전체 연결을 한 번에 읽었다. 크리에이터 수에 비례해 화면이 무거워지므로
@@ -124,10 +125,18 @@ export default async function AdminYouTubePage() {
         <StatTile label="오늘 건너뜀" value={formatNumber(todaySkipped)} sub="방송 미감지·할당량 초과 등" />
       </div>
 
-      {env.youtube.provider === 'mock' ? (
+      {runtime.mode === 'mock' ? (
         <Notice tone="warning" title="유튜브 어댑터가 mock 으로 동작 중입니다">
-          실제 유튜브 API 호출이 발생하지 않습니다. 화면의 전송 성공/실패는 모의 결과이며, OAuth 클라이언트와 API 키를
-          등록하고 어댑터를 교체해야 실제 채팅 송출이 시작됩니다.
+          실제 유튜브 API 호출이 발생하지 않습니다. 화면의 전송 성공/실패는 모의 결과입니다. [API 키 관리] 탭에 OAuth
+          클라이언트를 등록하고 [실연동 사용]을 켜면 실제 채팅 송출이 시작됩니다.
+        </Notice>
+      ) : runtime.mode === 'off' ? (
+        <Notice tone="neutral" title="유튜브 채팅 송출이 꺼져 있습니다">
+          {runtime.reason} 크리에이터 화면에는 &quot;준비 중&quot;으로 표시되며 후원·오버레이는 그대로 동작합니다.
+        </Notice>
+      ) : !runtime.ready ? (
+        <Notice tone="danger" title="실연동 모드인데 OAuth 클라이언트가 없습니다">
+          {runtime.reason}
         </Notice>
       ) : null}
 
@@ -138,7 +147,7 @@ export default async function AdminYouTubePage() {
         />
         <div className="rounded-[20px] border border-ink-100 bg-white p-4 shadow-[0_10px_30px_rgba(23,22,26,0.05)] sm:p-5">
           <div className="grid gap-x-6 sm:grid-cols-2">
-            <ConfigRow label="어댑터 모드" value={env.youtube.provider} ok={env.youtube.provider !== 'mock'} />
+            <ConfigRow label="어댑터 모드" value={runtime.mode} ok={runtime.mode === 'google' && runtime.ready} />
             <ConfigRow
               label="YouTube Data API 키"
               value={apiKey.source === 'admin' ? `관리자 화면 ${apiKey.masked}` : apiKey.source === 'env' ? `환경변수 ${apiKey.masked}` : '미등록'}
@@ -150,7 +159,7 @@ export default async function AdminYouTubePage() {
           <p className="mt-3 border-t border-ink-100 pt-3 text-[12px] leading-relaxed text-ink-400">
             YouTube Data API 키는 <Link href="/admin/youtube/api" className="font-bold text-brand-700 underline">API 키 관리</Link> 탭에서
             입력하면 암호화해 저장하고 바로 반영됩니다(화면 키가 없으면 환경변수 <span className="font-mono">YOUTUBE_API_KEY</span> 사용).
-            OAuth 클라이언트 정보는 서버 환경변수(<span className="font-mono">.env</span>)로 관리하며, 바꾼 뒤에는 서버를 재시작해야 합니다.
+            OAuth 클라이언트·실연동 스위치·하루 할당량도 같은 탭에서 넣으면 서버 재시작 없이 바로 반영됩니다.
             라이브 채팅 등록은 할당량 비용이 커서 증설 신청 전에는 하루 전송 건수가 제한됩니다.
           </p>
         </div>

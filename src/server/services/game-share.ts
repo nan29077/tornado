@@ -1,7 +1,7 @@
 import { prisma } from '@/server/db';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
-import { getYouTubeAdapter } from '@/server/adapters/youtube';
+import { getYouTubeQuotaConfig, resolveYouTubeRuntime } from './youtube-settings';
 import { findActiveRound } from '@/server/services/game-state';
 import { reserveYouTubeQuota, releaseYouTubeQuota, type QuotaReserveInput } from '@/server/services/youtube-quota';
 import { ensureYouTubeAccessToken, resolveActiveBroadcast } from '@/server/services/youtube-connection';
@@ -90,7 +90,11 @@ export async function shareGameLinkToChat(creatorId: string): Promise<GameShareR
   const text = buildGameShareText(round.game.title, joinUrl, round.joinCode);
 
   const conn = await prisma.youTubeConnection.findUnique({ where: { creatorId } });
-  const adapter = getYouTubeAdapter();
+  const runtime = await resolveYouTubeRuntime();
+  if (!runtime.adapter) return fail('NO_CONNECTION');
+  // 모의 연결은 실연동에서 쓰지 않는다(다시 연결해야 한다)
+  if (conn && conn.provider !== runtime.mode) return fail('NO_CONNECTION');
+  const adapter = runtime.adapter;
 
   const token = await ensureYouTubeAccessToken(conn, adapter);
   if (!token.ok) {
@@ -101,7 +105,8 @@ export async function shareGameLinkToChat(creatorId: string): Promise<GameShareR
   if (!live.ok) return fail(live.reason);
 
   // 선점·반납에 같은 객체를 넘겨 PT 날짜를 일치시킨다(youtube-quota 의 dayKey 주석 참고).
-  const quota: QuotaReserveInput = { cost: env.youtube.insertQuotaCost, creatorId, purpose: 'share' };
+  const { insertQuotaCost } = await getYouTubeQuotaConfig();
+  const quota: QuotaReserveInput = { cost: insertQuotaCost, creatorId, purpose: 'share' };
   if (!(await reserveYouTubeQuota(quota))) {
     logger.warn('게임 참여 링크 — 유튜브 할당량 초과', { creatorId });
     return fail('QUOTA_EXCEEDED');

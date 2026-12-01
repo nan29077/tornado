@@ -13,6 +13,7 @@ import { getYouTubeQuotaUsage } from '@/server/services/broadcast-dispatch';
 import { readEmmaPollHealth, readEmmaMtQueueHealth, MT_QUEUE_STUCK_MINUTES } from '@/server/emma';
 import { moResultLabel } from '@/lib/labels';
 import { requireAdminPage, canWriteOperation } from '@/server/admin-guard';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -113,7 +114,7 @@ export default async function AdminSystemPage() {
     { label: '결제(PG)', mode: env.payment.provider },
     { label: 'MO 수신', mode: env.mo.provider },
     { label: 'MT 발송', mode: env.mt.provider },
-    { label: '유튜브', mode: env.youtube.provider },
+    { label: '유튜브', mode: (await resolveYouTubeRuntime().catch(() => null))?.mode ?? env.youtube.provider },
     { label: 'TTS', mode: env.tts.provider },
     { label: '암호화', mode: env.crypto.provider },
   ];

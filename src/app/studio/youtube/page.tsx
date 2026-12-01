@@ -1,11 +1,13 @@
 import { Badge, Card, CardTitle, DataRow, EmptyState, LinkButton, Notice, SectionTitle, Table, Td, Th } from '@/components/ui';
 import { PageHeader } from '@/components/layout/console-shell';
 import { ActionForm } from '@/components/studio/action-form';
+import { SnsConnectTabs } from '@/components/studio/sns-connect-tabs';
 import { one, type SearchParamsRecord } from '@/components/studio/shared';
 import { disconnectYouTubeAction, refreshYouTubeBroadcastAction } from '@/app/actions/studio';
 import { requireCreator } from '@/server/auth';
 import { prisma } from '@/server/db';
-import { formatChatMessage, getYouTubeAdapter } from '@/server/adapters/youtube';
+import { formatChatMessage } from '@/server/adapters/youtube';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 import { createYouTubeOAuthState } from '@/server/services/youtube-connection';
 import { getYouTubeQuotaUsage } from '@/server/services/youtube-quota';
 import { formatKst } from '@/lib/datetime';
@@ -43,6 +45,11 @@ const CALLBACK_MESSAGE: Record<string, { tone: 'success' | 'warning' | 'danger';
   },
   token_failed: { tone: 'danger', text: '액세스 토큰 발급에 실패했습니다.' },
   channel_failed: { tone: 'danger', text: '채널 정보 조회에 실패했습니다.' },
+  no_refresh_token: {
+    tone: 'warning',
+    text: '구글이 장기 사용 권한을 내려주지 않았습니다. 구글 계정 > 보안 > 타사 앱 액세스에서 도네이도를 삭제한 뒤 다시 연결해 주세요.',
+  },
+  unavailable: { tone: 'warning', text: '유튜브 연동이 아직 준비되지 않았습니다.' },
   error: { tone: 'danger', text: '연결 처리 중 오류가 발생했습니다.' },
 };
 
@@ -66,7 +73,7 @@ export default async function StudioYouTubePage({
     prisma.youTubeConnection.findUnique({
       where: { creatorId },
       select: {
-        id: true, channelId: true, channelTitle: true, channelThumb: true,
+        id: true, provider: true, channelId: true, channelTitle: true, channelThumb: true,
         status: true, expiresAt: true, lastError: true, lastCheckedAt: true, createdAt: true,
       },
     }),
@@ -101,10 +108,14 @@ export default async function StudioYouTubePage({
   let authUrl: string | null = null;
   let adapterMode = 'mock';
   let adapterUnavailable = false;
+  // 모의 ↔ 실연동 전환 전에 만든 연결은 다시 연결해야 한다.
+  let providerChanged = false;
   try {
-    const adapter = getYouTubeAdapter();
-    adapterMode = adapter.info().mode;
-    authUrl = adapter.getAuthUrl(await createYouTubeOAuthState(creatorId));
+    const runtime = await resolveYouTubeRuntime();
+    if (!runtime.adapter) throw new Error('unavailable');
+    adapterMode = runtime.adapter.info().mode;
+    providerChanged = Boolean(connection && connection.status !== 'REVOKED' && connection.provider !== runtime.mode);
+    authUrl = runtime.adapter.getAuthUrl(await createYouTubeOAuthState(creatorId));
   } catch {
     // 어댑터 예외 원문에는 설정 키 이름·경로가 담긴다. 크리에이터 화면에 그대로 노출하지 않는다.
     // (관리자 화면 /admin/youtube 에서 설정 상태를 확인한다)
@@ -123,9 +134,10 @@ export default async function StudioYouTubePage({
   return (
     <>
       <PageHeader
-        title="유튜브 채널 연결"
-        description="내 유튜브 채널을 연결하면 결제가 완료된 후원 메시지가 라이브 채팅에 자동으로 올라갑니다."
+        title="SNS 채널 연결"
+        description="내 방송 채널을 연결하면 결제가 완료된 후원 메시지가 라이브 방송 채팅·댓글에 자동으로 올라갑니다."
       />
+      <SnsConnectTabs active="youtube" />
 
       <div className="space-y-5">
         {callback ? <Notice tone={callback.tone}>{callback.text}</Notice> : null}
@@ -139,6 +151,13 @@ export default async function StudioYouTubePage({
           <Notice tone="warning" title="현재 모의(mock) 연동 상태입니다">
             실제 구글 계정과 연결되지 않으며 채팅 전송도 실제로 이루어지지 않습니다. API 키와 구글 OAuth 승인은 통합
             관리자가 처리하며, 완료되면 이 화면에서 바로 실제 채널을 연결할 수 있습니다.
+          </Notice>
+        ) : null}
+
+        {providerChanged ? (
+          <Notice tone="danger" title="채널을 다시 연결해 주세요">
+            유튜브 연동 방식이 바뀌어 지금 연결로는 후원 메시지를 올릴 수 없습니다. 아래 [다른 채널로 다시 연결]을 눌러 한 번만
+            다시 연결하면 됩니다.
           </Notice>
         ) : null}
 
@@ -158,7 +177,7 @@ export default async function StudioYouTubePage({
         ) : null}
 
         <section>
-          <SectionTitle title="내 채널" description="구글 계정으로 로그인해 채널 사용 권한을 허용하면 연결됩니다." />
+          <SectionTitle title="내 유튜브 채널" description="구글 계정으로 로그인해 채널 사용 권한을 허용하면 연결됩니다." />
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <CardTitle>{connection?.channelTitle ?? '연결된 채널 없음'}</CardTitle>

@@ -23,8 +23,22 @@ export function isMockPaymentAllowed(): boolean {
   return isLocal || env.payment.provider === 'mock';
 }
 
-export function isMockYouTubeAllowed(): boolean {
-  return isLocal || env.youtube.provider === 'mock';
+/**
+ * 유튜브 모의 동의 화면. 어댑터는 관리자 설정까지 봐야 정해지므로 호출부가 resolveYouTubeRuntime() 의
+ * mode 를 넘긴다(2026-12-01). 실연동으로 바뀌면 로컬에서도 닫는다 — 모의 code 로 실제 연결을 만들 수 없다.
+ */
+export function isMockYouTubeAllowed(mode: string): boolean {
+  if (env.appEnv === 'prod') return false;
+  return mode === 'mock';
+}
+
+/**
+ * 페이스북 모의 동의 화면. 어떤 어댑터를 쓰는지는 관리자 설정까지 봐야 알 수 있으므로
+ * 호출부가 resolveFacebookRuntime() 의 mode 를 넘긴다. 운영에서는 항상 닫힌다.
+ */
+export function isMockFacebookAllowed(mode: string): boolean {
+  if (env.appEnv === 'prod') return false;
+  return mode === 'mock';
 }
 
 /** 서버 액션용. 허용되지 않으면 즉시 예외를 던진다(fail-closed). */

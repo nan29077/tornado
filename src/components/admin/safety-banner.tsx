@@ -1,6 +1,7 @@
 import { ShieldCheck, ShieldAlert, TriangleAlert, Info } from '@/components/brand/icons';
 import { Badge, Card, CardTitle, Notice } from '@/components/ui';
 import { env, assertProductionSafety, bootWarnings } from '@/lib/env';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 
 /**
  * 운영 안전 배너.
@@ -15,12 +16,16 @@ const providerRows: Array<{ key: string; label: string }> = [
   { key: 'tts', label: 'TTS' },
 ];
 
-export function SafetyBanner() {
+export async function SafetyBanner() {
+  // 유튜브는 관리자 화면 설정(OAuth 클라이언트·실연동 스위치)까지 봐야 실제 모드를 알 수 있다 (2026-12-01).
+  const youtubeMode = await resolveYouTubeRuntime()
+    .then((r) => r.mode)
+    .catch(() => env.youtube.provider);
   const providers: Record<string, string> = {
     payment: env.payment.provider,
     mo: env.mo.provider,
     mt: env.mt.provider,
-    youtube: env.youtube.provider,
+    youtube: youtubeMode,
     tts: env.tts.provider,
   };
   const warnings = assertProductionSafety();

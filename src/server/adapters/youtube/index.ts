@@ -164,18 +164,8 @@ export const mockYouTubeAdapter: YouTubeAdapter = {
   },
 };
 
-export function getYouTubeAdapter(): YouTubeAdapter {
-  switch (env.youtube.provider) {
-    case 'mock':
-      return mockYouTubeAdapter;
-    case 'google':
-      throw new Error(
-        'Google 실연동 어댑터는 OAuth 클라이언트 승인 및 동의화면 검증 완료 후 구현합니다. 현재는 mock 만 사용 가능합니다.',
-      );
-    default:
-      throw new Error(`YOUTUBE_PROVIDER=${env.youtube.provider} 어댑터가 구현되지 않았습니다.`);
-  }
-}
+// 어댑터 선택(mock / google / off)은 services/youtube-settings.ts 의 resolveYouTubeRuntime() 한 곳에서만 한다
+// (2026-12-01). 관리자 화면의 OAuth 클라이언트·실연동 스위치를 읽어야 해서 여기서는 정할 수 없다.
 
 /**
  * 유튜브 채팅 메시지 포맷.

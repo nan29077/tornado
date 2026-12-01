@@ -60,6 +60,7 @@ export async function GET() {
         mo: env.mo.provider,
         mt: env.mt.provider,
         youtube: env.youtube.provider,
+        facebook: env.facebook.provider,
         tts: env.tts.provider,
       },
       checks,

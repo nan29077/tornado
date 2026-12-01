@@ -16,7 +16,7 @@ const MENUS = [
   ['대시보드', '/studio', '크리에이터 관리자'],
   ['후원 내역', '/studio/donations', '후원 내역'],
   ['문자 관리', '/studio/messages', null],
-  ['유튜브 채널 연결', '/studio/youtube', '유튜브 채널 연결'],
+  ['SNS 채널 연결', '/studio/youtube', 'SNS 채널 연결'],
   ['후원. 게임 오버레이관리', '/studio/overlay', '후원·게임 오버레이'],
   ['후원 설정', '/studio/settings', '후원 설정'],
   ['금칙어·차단', '/studio/moderation', '금칙어 · 차단'],

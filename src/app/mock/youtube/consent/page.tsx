@@ -5,6 +5,7 @@ import { AlertTriangle, KeyRound, MessageSquare, ShieldCheck } from '@/component
 import { Card, CardTitle, Notice } from '@/components/ui';
 import { Logo } from '@/components/brand/logo';
 import { isMockYouTubeAllowed } from '@/server/mock-guard';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 
 /**
  * Mock 구글 동의화면.
@@ -30,7 +31,7 @@ function one(v: string | string[] | undefined): string {
 
 export default async function MockYouTubeConsentPage({ searchParams }: { searchParams: Promise<Search> }) {
   // 실제 구글 OAuth 가 연결된 환경에서는 존재하지 않는 화면으로 취급한다.
-  if (!isMockYouTubeAllowed()) notFound();
+  if (!isMockYouTubeAllowed((await resolveYouTubeRuntime()).mode)) notFound();
 
   const sp = await searchParams;
   const state = one(sp.state);

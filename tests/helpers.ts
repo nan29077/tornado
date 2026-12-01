@@ -5,6 +5,7 @@ import { resetMockPaymentState } from '@/server/adapters/payment';
 import { clearMockOutbox } from '@/server/adapters/mt';
 import { setMockLive } from '@/server/adapters/youtube';
 import { clearMtTemplateOverrideCache } from '@/server/services/mt-templates';
+import { invalidateYouTubeSettingsCache } from '@/server/services/youtube-settings';
 
 /** 테스트마다 DB 를 비운다. 순서는 FK 역순. */
 export async function resetDb() {
@@ -48,6 +49,8 @@ export async function resetDb() {
   await prisma.$executeRawUnsafe('ALTER TABLE settlement_ledger ENABLE TRIGGER settlement_ledger_append_only');
 
   resetMockPaymentState();
+  // 유튜브 연동 설정은 5초 캐시가 있다. system_setting 을 비운 뒤 이전 값이 남지 않게 한다 (2026-12-01)
+  invalidateYouTubeSettingsCache();
   clearMockOutbox();
   setMockLive(true);
   // 커스텀 본문은 발송 경로에서 30초 캐싱된다. 표를 비웠으면 캐시도 함께 비워야 한다.

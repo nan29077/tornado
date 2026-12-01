@@ -29,7 +29,7 @@ try {
   // ══════════════ 1. 유튜브 채널 연결 ══════════════
   await gotoReady(p, `${BASE}/studio/youtube`);
   let yt = await bodyText(p);
-  r.ok('유튜브 채널 연결 화면', yt.includes('유튜브 채널 연결'));
+  r.ok('SNS 채널 연결 화면(유튜브 탭)', yt.includes('SNS 채널 연결') && yt.includes('내 유튜브 채널'));
   r.ok('모의 연동 고지', yt.includes('현재 모의(mock) 연동 상태입니다'));
   r.ok('연결 전 안내', yt.includes('아직 연결된 채널이 없습니다') || yt.includes('다른 채널로 다시 연결'));
   r.ok('채팅 표시 형식 안내', yt.includes('채팅에 표시되는 형식'));

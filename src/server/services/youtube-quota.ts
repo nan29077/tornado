@@ -2,6 +2,7 @@ import { kv } from '@/server/redis';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { ptDateKey } from '@/lib/datetime';
+import { getYouTubeQuotaConfig } from './youtube-settings';
 
 /**
  * 유튜브 일일 할당량 관리.
@@ -46,9 +47,13 @@ interface Bucket {
   limit: number;
 }
 
-function buckets(input: QuotaReserveInput): Bucket[] {
+/**
+ * 하루 전체 상한은 관리자 화면에서 바꿀 수 있다(할당량 증설 승인 뒤 숫자만 고친다, 2026-12-01).
+ * 반납(release)은 상한을 보지 않으므로 값이 바뀌어도 카운터가 어긋나지 않는다.
+ */
+function buckets(input: QuotaReserveInput, dailyQuota: number = env.youtube.dailyQuota): Bucket[] {
   const day = input.dayKey ?? ptDateKey();
-  const list: Bucket[] = [{ key: `yt:quota:${day}`, limit: env.youtube.dailyQuota }];
+  const list: Bucket[] = [{ key: `yt:quota:${day}`, limit: dailyQuota }];
   if (input.purpose === 'share' && env.youtube.shareDailyQuota > 0) {
     list.push({ key: `yt:quota:share:${day}`, limit: env.youtube.shareDailyQuota });
   }
@@ -71,7 +76,8 @@ export async function reserveYouTubeQuota(input: number | QuotaReserveInput): Pr
 
   // 이 시점의 PT 날짜를 고정해 호출부에 돌려준다(아래 quotaDayKey). 반납도 같은 날짜를 쓴다.
   if (!req.dayKey) req.dayKey = ptDateKey();
-  const list = buckets(req);
+  const { dailyQuota } = await getYouTubeQuotaConfig();
+  const list = buckets(req, dailyQuota);
   const applied: Bucket[] = [];
   try {
     for (const b of list) {
@@ -132,14 +138,15 @@ export async function getYouTubeQuotaUsage() {
   }
   const used = Number(raw ?? 0);
   const safeUsed = Number.isFinite(used) ? used : 0;
+  const { dailyQuota, insertQuotaCost } = await getYouTubeQuotaConfig();
   return {
     used: safeUsed,
     /** true 이면 카운터 저장소를 읽지 못한 것이다. (사용량 0 과 다르다) */
     usageUnavailable,
-    total: env.youtube.dailyQuota,
-    insertCost: env.youtube.insertQuotaCost,
+    total: dailyQuota,
+    insertCost: insertQuotaCost,
     /** 리셋 기준 시간대. 화면에서 "KST 자정"으로 오해하지 않도록 함께 노출한다. */
     resetTimezone: 'America/Los_Angeles' as const,
-    remainingMessages: Math.max(0, Math.floor((env.youtube.dailyQuota - safeUsed) / env.youtube.insertQuotaCost)),
+    remainingMessages: Math.max(0, Math.floor((dailyQuota - safeUsed) / Math.max(1, insertQuotaCost))),
   };
 }

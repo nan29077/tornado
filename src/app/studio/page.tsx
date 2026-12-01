@@ -21,6 +21,7 @@ import { kstMonthKey, kstStartOfDay } from '@/lib/datetime';
 import { moNumberStatusLabel } from '@/lib/labels';
 import { donationSources } from '@/server/services/donation-source';
 import { env } from '@/lib/env';
+import { resolveYouTubeRuntime } from '@/server/services/youtube-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,13 +32,13 @@ export const dynamic = 'force-dynamic';
  * 크리에이터 화면에는 계속 모의라고 떴다. 정말 모의인 것만 골라서 이름을 대야
  * 크리에이터가 무엇을 믿고 무엇을 믿지 말아야 하는지 알 수 있다.
  */
-function mockNotice(): { mocked: string[]; live: string[] } {
+function mockNotice(youtubeMock: boolean): { mocked: string[]; live: string[] } {
   const parts: Array<{ label: string; mock: boolean }> = [
     { label: '결제', mock: env.payment.provider === 'mock' },
     // 엠마(문자 수신 DB 폴링)를 쓰면 MO_PROVIDER 값과 무관하게 실연동이다.
     { label: '문자 수신', mock: !env.emma.enabled && env.mo.provider === 'mock' },
     { label: '문자 발송', mock: env.mt.provider === 'mock' },
-    { label: '유튜브 전송', mock: env.youtube.provider === 'mock' },
+    { label: '유튜브 전송', mock: youtubeMock },
   ];
   return {
     mocked: parts.filter((p) => p.mock).map((p) => p.label),
@@ -155,7 +156,8 @@ export default async function StudioDashboardPage() {
    * 성공했다고 `CONNECTED` 가 되므로, 여기서 초록 "정상" 배지를 달면 크리에이터는
    * 라이브 채팅 전송까지 되는 줄 알고 방송에 들어간다. 실제로는 한 줄도 나가지 않는다.
    */
-  const ytMock = env.youtube.provider === 'mock';
+  // 실제 모드는 관리자 화면 설정(OAuth 클라이언트·실연동 스위치)까지 봐야 알 수 있다 (2026-12-01).
+  const ytMock = (await resolveYouTubeRuntime().catch(() => null))?.mode !== 'google';
 
   const links: {
     label: string;
@@ -198,7 +200,7 @@ export default async function StudioDashboardPage() {
   // 연동 미완료 항목이 있으면 최상단에 '다음 할 일' 로 안내한다 (온보딩 완주 유도)
   // 선택 연동(유튜브)은 제외한다 — 유튜브를 쓰지 않는 크리에이터에게 영원히 남는 안내가 된다.
   const nextStep = links.find((l) => !l.ok && !l.optional) ?? null;
-  const { mocked, live } = mockNotice();
+  const { mocked, live } = mockNotice(ytMock);
 
   return (
     <>

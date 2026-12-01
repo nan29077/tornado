@@ -19,6 +19,7 @@ import {
   refundStatusLabel,
 } from '@/lib/labels';
 import { DISPLAY_PAID_STATUSES } from '@/components/studio/shared';
+import { facebookDeliveryReasonLabel } from '@/lib/facebook-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,6 +69,8 @@ export default async function StudioDonationDetailPage({ params }: { params: Pro
         include: { attempts: { orderBy: { attemptNo: 'asc' } } },
       },
       chatDeliveries: { orderBy: { createdAt: 'desc' } },
+      // 페이스북 페이지를 연결한 크리에이터의 후원에만 기록이 있다 (2026-12-01)
+      facebookDelivery: { select: { status: true, errorCode: true } },
       mtMessages: { orderBy: { createdAt: 'desc' } },
       refunds: { orderBy: { requestedAt: 'desc' } },
     },
@@ -145,6 +148,21 @@ export default async function StudioDonationDetailPage({ params }: { params: Pro
             </div>
             <div className="mt-2">
               <DataRow label="유튜브 전송" value={<Badge tone={deliveryStatusLabel[donation.youtubeStatus].tone}>{deliveryStatusLabel[donation.youtubeStatus].text}</Badge>} />
+              {donation.facebookDelivery ? (
+                <DataRow
+                  label="페이스북 전송"
+                  value={
+                    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <Badge tone={deliveryStatusLabel[donation.facebookDelivery.status].tone}>
+                        {deliveryStatusLabel[donation.facebookDelivery.status].text}
+                      </Badge>
+                      {donation.facebookDelivery.errorCode ? (
+                        <span className="text-[12px] text-ink-500">{facebookDeliveryReasonLabel(donation.facebookDelivery.errorCode)}</span>
+                      ) : null}
+                    </span>
+                  }
+                />
+              ) : null}
               <DataRow label="오버레이" value={<Badge tone={deliveryStatusLabel[donation.overlayStatus].tone}>{deliveryStatusLabel[donation.overlayStatus].text}</Badge>} />
               <DataRow
                 label="감사문자"

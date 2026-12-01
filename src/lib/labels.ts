@@ -81,6 +81,9 @@ const YOUTUBE_REASON_TEXT: Record<string, string> = {
   DISPATCH_ERROR: '전송 처리 오류 — 잠시 후 자동 재시도',
   STATUS_CHANGED: '후원 상태가 바뀌어 전송하지 않음',
   NOT_FOUND: '후원 정보를 찾을 수 없음',
+  OFF: '유튜브 연동이 꺼져 있음',
+  RECONNECT_REQUIRED: '연동 방식이 바뀜 — 채널 재연결 필요',
+  BROADCAST_CHANGED: '그 사이 방송이 바뀌어 전송하지 않음',
 };
 
 export function youtubeDeliveryReasonLabel(code: string | null | undefined): string {

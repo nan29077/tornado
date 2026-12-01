@@ -67,8 +67,8 @@ export async function OnboardingChecklist({ creatorId }: { creatorId: string }) 
   const items: ChecklistItem[] = [
     {
       key: 'youtube',
-      label: '유튜브 채널 연결',
-      hint: '후원 메시지를 유튜브 라이브 채팅에도 보내고 싶을 때만 연결하면 됩니다. 연결하지 않아도 문자후원과 오버레이는 정상 동작합니다.',
+      label: 'SNS 채널 연결',
+      hint: '후원 메시지를 유튜브 라이브 채팅·페이스북 라이브 댓글에도 보내고 싶을 때만 연결하면 됩니다. 연결하지 않아도 문자후원과 오버레이는 정상 동작합니다.',
       done: youtube?.status === 'CONNECTED',
       href: '/studio/youtube',
       linkLabel: '연결하러 가기',

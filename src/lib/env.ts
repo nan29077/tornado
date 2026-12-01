@@ -289,7 +289,12 @@ export const env = {
   },
 
   youtube: {
-    provider: str('YOUTUBE_PROVIDER', 'mock') as ProviderMode,
+    /**
+     * auto(기본, 2026-12-01): 관리자 화면에 OAuth 클라이언트를 넣고 [실연동 사용]을 켜면 google,
+     *   아니면 운영은 off · 그 외는 mock. 결정은 services/youtube-settings.ts 의 resolveYouTubeRuntime().
+     * mock / google / off 를 적으면 그 값으로 고정한다.
+     */
+    provider: (str('YOUTUBE_PROVIDER', 'auto').trim().toLowerCase() || 'auto') as ProviderMode,
     clientId: str('GOOGLE_OAUTH_CLIENT_ID'),
     clientSecret: str('GOOGLE_OAUTH_CLIENT_SECRET'),
     redirectUri: str('GOOGLE_OAUTH_REDIRECT_URI'),
@@ -314,6 +319,43 @@ export const env = {
     shareDailyQuota: num('YOUTUBE_SHARE_DAILY_QUOTA', 1000),
     /** 라이브 방송 조회 결과 재사용 시간(초). 후원이 몰릴 때 list 호출과 지연을 줄인다. */
     broadcastCacheSec: num('YOUTUBE_BROADCAST_CACHE_SEC', 90),
+  },
+
+  /**
+   * 페이스북 페이지 라이브 댓글 송출 (2026-12-01).
+   *
+   * provider
+   *  - auto(기본): 앱 ID·시크릿이 있고(관리자 화면 또는 환경변수) 실연동을 켰으면 graph,
+   *    아니면 운영은 off · 그 외 환경은 mock.
+   *  - mock: 항상 모의 연동(운영에서는 기동 차단) / graph: 항상 실연동 / off: 기능 끔.
+   * 유튜브와 달리 "없어도 서비스가 되는" 부가 기능이라, 운영에서 값을 빠뜨려도 기동을 막지 않는다.
+   */
+  facebook: {
+    provider: (str('FACEBOOK_PROVIDER', 'auto').trim().toLowerCase() || 'auto') as 'auto' | 'mock' | 'graph' | 'off' | string,
+    appId: str('FACEBOOK_APP_ID'),
+    appSecret: str('FACEBOOK_APP_SECRET'),
+    /** 비우면 APP_BASE_URL + /api/facebook/oauth/callback */
+    redirectUri: str('FACEBOOK_OAUTH_REDIRECT_URI'),
+    /** Graph API 버전. Meta 가 주기적으로 올리므로 코드 수정 없이 바꿀 수 있게 둔다. */
+    graphVersion: str('FACEBOOK_GRAPH_VERSION', 'v25.0'),
+    /** 요청할 권한(쉼표 구분). 검수 결과에 따라 바뀔 수 있어 설정으로 뺀다. */
+    scopes: str('FACEBOOK_SCOPES', 'pages_show_list,pages_read_engagement,pages_manage_engagement')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean),
+    /** 댓글 등록에 꼭 필요한 권한(쉼표 구분). 없으면 연결 시점에 알려 준다. */
+    requiredScopes: str('FACEBOOK_REQUIRED_SCOPES', 'pages_manage_engagement')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean),
+    /** 전체 하루 전송 상한. 0 이면 상한 없음. */
+    dailyLimit: num('FACEBOOK_DAILY_LIMIT', 0),
+    /** 크리에이터 1명의 하루 전송 상한. 0 이면 상한 없음. */
+    creatorDailyLimit: num('FACEBOOK_CREATOR_DAILY_LIMIT', 0),
+    /** 크리에이터 1명의 분당 전송 상한. 0 이면 상한 없음. 페이지 댓글 도배·호출 제한 방어용. */
+    creatorPerMinuteLimit: num('FACEBOOK_CREATOR_PER_MINUTE_LIMIT', 30),
+    /** 진행 중 라이브 조회 결과 재사용 시간(초). */
+    liveCacheSec: num('FACEBOOK_LIVE_CACHE_SEC', 60),
   },
 
   settlement: {
@@ -624,6 +666,9 @@ export function assertProductionSafety(): string[] {
   // 실제로는 유튜브 채팅에도, 후원자 휴대폰에도 아무것도 나가지 않는다.
   if (env.youtube.provider === 'mock') problems.push('YOUTUBE_PROVIDER 가 mock 입니다.');
   if (env.mt.provider === 'mock') problems.push('MT_PROVIDER 가 mock 입니다.');
+  // 페이스북은 부가 기능이라 off·auto(키 없음)는 허용한다. mock 만 막는다 — "전송 성공"으로 기록되지만
+  // 실제 페이지에는 아무것도 올라가지 않는다.
+  if (env.facebook.provider === 'mock') problems.push('FACEBOOK_PROVIDER 가 mock 입니다. (off · auto · graph 중 하나로 바꾸십시오)');
   // EMMA 폴링을 쓰면 MO 사업자 어댑터(웹훅 파서)는 사용되지 않는다.
   if (!env.emma.enabled && env.mo.provider === 'mock') problems.push('MO_PROVIDER 가 mock 입니다.');
   if (env.emma.enabled) {

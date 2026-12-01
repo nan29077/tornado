@@ -30,6 +30,7 @@ const SCRIPTS = [
   // fan 은 engage 가 열어 둔 팬챗방 · 구독을 이어서 쓴다 → 재시드하지 않는다
   ['fan', '팬챗 버블형 · 팬투표 고도화', { keepData: true }],
   ['video-sticker', '영상 상품 · 유튜브 API 관리'],
+  ['facebook', 'SNS 채널 연결 탭 · 페이스북 모의 연동'],
   ['overlay-ladder', '금액별 후원 연출 단계'],
   ['donor-experience', '후원자 화면 · 답글 · 반응형'],
   ['mobile-scroll', '모바일 고정 버튼 · 스크롤 성능', { keepData: true }],

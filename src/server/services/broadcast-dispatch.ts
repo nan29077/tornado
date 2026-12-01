@@ -1,8 +1,8 @@
 import { prisma } from '@/server/db';
 import { newId } from '@/lib/id';
-import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
-import { getYouTubeAdapter, formatChatMessage } from '@/server/adapters/youtube';
+import { formatChatMessage } from '@/server/adapters/youtube';
+import { getYouTubeQuotaConfig, resolveYouTubeRuntime } from './youtube-settings';
 import { buildTtsText } from '@/server/adapters/tts';
 import { publishOverlayEvent, type OverlayEventPayload } from './overlay-bus';
 import { type ResolvedTier } from './overlay-tiers';
@@ -19,6 +19,7 @@ import { resolveEffectiveTtsProvider } from './tts/naver';
 import { clampOverlayLayout } from '@/lib/overlay-layout';
 import { textAnimOf } from '@/lib/overlay-text-anim';
 import { joinFromDonation, refreshDonationGauge } from '@/server/services/games';
+import { sendFacebook } from './facebook-dispatch';
 
 /**
  * 결제 성공 건의 방송 전송.
@@ -27,12 +28,17 @@ import { joinFromDonation, refreshDonationGauge } from '@/server/services/games'
  *  - 결제 성공 이후에만 호출된다.
  *  - 유튜브 전송 실패가 결제 결과를 바꾸지 않는다.
  *  - 오버레이/유튜브/TTS 각각의 결과를 따로 기록한다.
+ *  - 페이스북 페이지 라이브 댓글(2026-12-01)도 같은 원칙이다. 페이지를 연결한 크리에이터만 해당하며
+ *    유튜브·오버레이와 서로 독립으로 처리한다(services/facebook-dispatch.ts).
  */
 
 export interface DispatchResult {
   overlay: boolean;
   youtube: boolean;
   youtubeSkippedReason?: string;
+  /** 페이스북 페이지를 연결한 크리에이터만 값이 있다. 미연결이면 undefined. */
+  facebook?: boolean;
+  facebookSkippedReason?: string;
 }
 
 // 할당량 관리는 services/youtube-quota.ts 로 옮겼다(원자적 가감산 · 태평양시 기준 · 실패 시 반환).
@@ -100,14 +106,33 @@ export async function dispatchBroadcast(donationId: string): Promise<DispatchRes
       .catch(() => undefined);
   }
 
-  const allOk = overlayOk && yt.ok;
+  // 페이스북: 페이지를 연결하지 않은 크리에이터는 sendFacebook 이 아무 기록도 만들지 않고 ok 로 돌아온다.
+  let fb: { ok: boolean; reason?: string; untouched?: boolean } = { ok: true, untouched: true };
+  try {
+    fb = await sendFacebook(donationId);
+  } catch (e) {
+    logger.error('페이스북 송출 오류 (결제는 정상 완료)', { donationId, message: (e as Error).message });
+    fb = { ok: false, reason: 'DISPATCH_ERROR' };
+    await prisma.facebookCommentDelivery
+      .updateMany({
+        where: { donationId, status: 'PENDING' },
+        data: { status: 'FAILED', errorCode: 'DISPATCH_ERROR', errorMessage: (e as Error).message.slice(0, 300) },
+      })
+      .catch(() => undefined);
+  }
+
+  const allOk = overlayOk && yt.ok && fb.ok;
   // 상태 확정도 조건부다. 송출 중에 환불 요청이 들어왔다면 그쪽이 이긴다.
   const finalized = await prisma.donation.updateMany({
     where: { id: donationId, status: 'BROADCAST_PENDING' },
     data: {
       status: allOk ? 'BROADCASTED' : 'PARTIAL_DELIVERY_FAILED',
       broadcastedAt: new Date(),
-      statusReason: allOk ? null : `overlay=${overlayOk} youtube=${yt.ok}${yt.reason ? ` (${yt.reason})` : ''}`,
+      statusReason: allOk
+        ? null
+        : `overlay=${overlayOk} youtube=${yt.ok}${yt.reason ? ` (${yt.reason})` : ''}${
+            fb.ok ? '' : ` facebook=false${fb.reason ? ` (${fb.reason})` : ''}`
+          }`,
     },
   });
   if (finalized.count > 0) {
@@ -131,7 +156,12 @@ export async function dispatchBroadcast(donationId: string): Promise<DispatchRes
   await joinFromDonation(donationId);
   await refreshDonationGauge(donation.creatorId);
 
-  return { overlay: overlayOk, youtube: yt.ok, youtubeSkippedReason: yt.reason };
+  return {
+    overlay: overlayOk,
+    youtube: yt.ok,
+    youtubeSkippedReason: yt.reason,
+    ...(fb.untouched ? {} : { facebook: fb.ok, facebookSkippedReason: fb.reason }),
+  };
 }
 
 /**
@@ -371,7 +401,12 @@ export async function sendYouTube(
 
   if (!conn) return skip('NO_CONNECTION');
 
-  const adapter = getYouTubeAdapter();
+  // 연동이 꺼져 있으면(운영에서 OAuth 클라이언트 등록 전 등) 정상적인 건너뜀이다. 결제·오버레이는 그대로다.
+  const runtime = await resolveYouTubeRuntime();
+  if (!runtime.adapter) return skip('OFF');
+  // 모의 연결의 가짜 토큰을 실연동에 쓰지 않는다(반대도 마찬가지). 크리에이터가 한 번 다시 연결해야 한다.
+  if (conn.status === 'CONNECTED' && conn.provider !== runtime.mode) return skip('RECONNECT_REQUIRED');
+  const adapter = runtime.adapter;
 
   const token = await ensureYouTubeAccessToken(conn, adapter);
   if (!token.ok) {
@@ -409,8 +444,9 @@ export async function sendYouTube(
 
   // 같은 객체를 선점·반납에 함께 넘긴다. 선점할 때 정해진 PT 날짜(dayKey)가 이 객체에 남아
   // 반납이 같은 날짜의 카운터를 내린다(PT 자정을 걸쳐도 어긋나지 않는다).
+  const { insertQuotaCost } = await getYouTubeQuotaConfig();
   const quota: QuotaReserveInput = {
-    cost: env.youtube.insertQuotaCost,
+    cost: insertQuotaCost,
     creatorId: donation.creatorId,
     purpose: 'donation',
   };
@@ -455,7 +491,7 @@ export async function sendYouTube(
       broadcastId: broadcast.id,
       liveChatId,
       providerMessageId: res.data?.messageId ?? null,
-      quotaUnits: res.ok ? res.data?.quotaUnits ?? env.youtube.insertQuotaCost : 0,
+      quotaUnits: res.ok ? res.data?.quotaUnits ?? insertQuotaCost : 0,
       attempts: { increment: 1 },
       errorCode: res.ok ? null : res.code ?? 'ERROR',
       errorMessage: res.ok ? null : res.message ?? null,

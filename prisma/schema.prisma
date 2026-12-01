@@ -745,6 +745,8 @@ model CreatorProfile {
   ttsSetting         TtsSetting?
   youtubeConnection  YouTubeConnection?
   youtubeBroadcasts  YouTubeBroadcast[]
+  facebookConnection FacebookConnection?
+  facebookLiveVideos FacebookLiveVideo[]
   settlementAccount  SettlementAccount?
   ledgerEntries      SettlementLedger[]
   settlementRequests SettlementRequest[]
@@ -1051,6 +1053,7 @@ model Donation {
   refunds        Refund[]
   mtMessages     MtOutboundMessage[]
   chatDeliveries YouTubeChatDelivery[]
+  facebookDelivery FacebookCommentDelivery?
   overlayEvents  OverlayEvent[]
   ledgerEntries  SettlementLedger[]
   secureLink     SecureLink?
@@ -1329,6 +1332,8 @@ model BannedWord {
 model YouTubeConnection {
   id              String                  @id
   creatorId       String                  @unique @map("creator_id")
+  /// 이 연결을 만든 어댑터(mock | google). 모의 연결의 가짜 토큰이 실연동에서 쓰이지 않게 구분한다 (2026-12-01)
+  provider        String                  @default("mock")
   channelId       String                  @map("channel_id")
   channelTitle    String?                 @map("channel_title")
   channelThumb    String?                 @map("channel_thumb")
@@ -3331,4 +3336,73 @@ model YouTubeApiVideo {
   @@index([channelRowId, publishedAt])
   @@index([publishedAt])
   @@map("youtube_api_video")
+}
+
+/// 크리에이터의 페이스북 페이지 연결 (2026-12-01). 유튜브 연결과 같은 역할: 후원 메시지를 페이지 라이브 방송 댓글로 올린다.
+/// 상태값은 유튜브 연결과 같은 집합(CONNECTED/EXPIRED/REVOKED/ERROR)을 쓴다.
+model FacebookConnection {
+  id            String                  @id
+  creatorId     String                  @unique @map("creator_id")
+  /// 이 연결을 만든 어댑터(mock | graph). 모의 연결의 가짜 토큰이 실연동에서 쓰이지 않게 구분한다
+  provider      String                  @default("mock")
+  pageId        String                  @map("page_id")
+  pageName      String?                 @map("page_name")
+  pageThumb     String?                 @map("page_thumb")
+  pageTokenEnc  String                  @map("page_token_enc")
+  /// 권한 회수(연결 해제)에 쓰는 사용자 토큰. 없을 수 있다
+  userTokenEnc  String                  @default("") @map("user_token_enc")
+  scope         String                  @default("")
+  /// 후원 메시지 송출 스위치(크리에이터가 끄고 켠다)
+  chatEnabled   Boolean                 @default(true) @map("chat_enabled")
+  status        YouTubeConnectionStatus @default(CONNECTED)
+  lastError     String?                 @map("last_error")
+  lastCheckedAt DateTime?               @map("last_checked_at") @db.Timestamptz(3)
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  creator CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@map("facebook_connection")
+}
+
+/// 감지한 페이스북 페이지 라이브 방송
+model FacebookLiveVideo {
+  id          String    @id
+  creatorId   String    @map("creator_id")
+  liveVideoId String    @map("live_video_id")
+  /// 댓글을 올릴 대상(영상 ID). 없으면 liveVideoId 를 쓴다
+  videoId     String?   @map("video_id")
+  title       String?
+  status      String?
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(3)
+  endedAt     DateTime? @map("ended_at") @db.Timestamptz(3)
+  detectedAt  DateTime  @default(now()) @map("detected_at") @db.Timestamptz(3)
+
+  creator    CreatorProfile            @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  deliveries FacebookCommentDelivery[]
+
+  @@unique([creatorId, liveVideoId])
+  @@index([creatorId, detectedAt])
+  @@map("facebook_live_video")
+}
+
+/// 후원 1건당 페이스북 댓글 전송 기록 1건. 재시도는 이 행을 갱신한다
+model FacebookCommentDelivery {
+  id                String         @id
+  donationId        String         @unique @map("donation_id")
+  liveVideoRowId    String?        @map("live_video_row_id")
+  status            DeliveryStatus @default(PENDING)
+  attempts          Int            @default(0)
+  providerCommentId String?        @map("provider_comment_id")
+  errorCode         String?        @map("error_code")
+  errorMessage      String?        @map("error_message")
+  sentAt            DateTime?      @map("sent_at") @db.Timestamptz(3)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  donation  Donation           @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  liveVideo FacebookLiveVideo? @relation(fields: [liveVideoRowId], references: [id])
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("facebook_comment_delivery")
 }

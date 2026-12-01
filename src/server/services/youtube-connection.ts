@@ -4,11 +4,8 @@ import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { decrypt, encrypt, generateToken, safeEqual, tokenHash } from '@/lib/crypto';
 import { newId } from '@/lib/id';
-import {
-  getYouTubeAdapter,
-  type YouTubeActiveBroadcast,
-  type YouTubeAdapter,
-} from '@/server/adapters/youtube';
+import { type YouTubeActiveBroadcast, type YouTubeAdapter } from '@/server/adapters/youtube';
+import { resolveYouTubeAdapter } from './youtube-settings';
 import { reserveYouTubeQuota, releaseYouTubeQuota } from './youtube-quota';
 
 /**
@@ -115,7 +112,7 @@ function usable(conn: { status: string } | null): boolean {
  */
 export async function ensureYouTubeAccessToken(
   conn: ConnectionRow | null,
-  adapter: YouTubeAdapter = getYouTubeAdapter(),
+  adapterArg?: YouTubeAdapter,
 ): Promise<TokenResult> {
   if (!usable(conn) || !conn) return { ok: false, reason: 'NO_CONNECTION', permanent: true };
 
@@ -153,6 +150,7 @@ export async function ensureYouTubeAccessToken(
   }
 
   try {
+    const adapter = adapterArg ?? (await resolveYouTubeAdapter());
     const refreshed = await adapter.refresh(decrypt(conn.refreshTokenEnc));
     if (!refreshed.ok || !refreshed.data) {
       const permanent = isPermanentRefreshFailure(refreshed.code, refreshed.message);
@@ -223,7 +221,7 @@ export async function invalidateBroadcastCache(creatorId: string) {
 export async function resolveActiveBroadcast(
   creatorId: string,
   accessToken: string,
-  adapter: YouTubeAdapter = getYouTubeAdapter(),
+  adapterArg?: YouTubeAdapter,
 ): Promise<BroadcastResult> {
   const key = cacheKey(creatorId);
   if (env.youtube.broadcastCacheSec > 0) {
@@ -257,7 +255,13 @@ export async function resolveActiveBroadcast(
     return { ok: false, reason: 'QUOTA_EXCEEDED', message: '일일 할당량 초과로 방송 조회를 건너뜁니다.' };
   }
 
-  const live = await adapter.findActiveBroadcast(accessToken);
+  let live: Awaited<ReturnType<YouTubeAdapter['findActiveBroadcast']>>;
+  try {
+    const adapter = adapterArg ?? (await resolveYouTubeAdapter());
+    live = await adapter.findActiveBroadcast(accessToken);
+  } catch (e) {
+    live = { ok: false, code: 'unavailable', message: (e as Error).message };
+  }
   if (!live.ok) {
     // 실패한 조회는 예산을 되돌린다.
     await releaseYouTubeQuota({ cost: lookupCost, creatorId, purpose: 'lookup' });
@@ -348,7 +352,7 @@ export async function revokeYouTubeConnection(input: {
 }): Promise<{ providerRevoked: boolean }> {
   let providerRevoked = false;
   try {
-    const adapter = getYouTubeAdapter();
+    const adapter = await resolveYouTubeAdapter();
     const res = await adapter.revoke(decrypt(input.refreshTokenEnc));
     providerRevoked = Boolean(res.ok);
     if (!res.ok) logger.warn('유튜브 권한 회수 실패(로컬 토큰은 폐기함)', { code: res.code ?? null });

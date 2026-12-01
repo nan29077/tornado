@@ -117,7 +117,7 @@ function buildGroups(c: Awaited<ReturnType<typeof loadPendingCounts>>): NavGroup
       title: '방송·오버레이',
       items: [
         { href: '/admin/tts', label: 'TTS·음성 연동', icon: 'tts' },
-        { href: '/admin/youtube', label: '유튜브 연동', icon: 'youtube' },
+        { href: '/admin/youtube', label: '방송 플랫폼 연동', icon: 'youtube' },
         { href: '/admin/overlay', label: '오버레이 현황', icon: 'overlay' },
         { href: '/admin/overlay-effects', label: '후원 연출 기준', icon: 'effects' },
       ],
