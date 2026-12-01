@@ -39,7 +39,33 @@ try {
   const mobileAmount = await button('10,000원').boundingBox();
   assert.ok(mobileCanvas.y + mobileCanvas.height <= mobileAmount.y);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByText('후원 상세 설정', { exact: true }).click();
+  await button('3,000원').click();
+  for (const theme of ['도네이도 기본', '미니멀', '네온', '카드형']) {
+    await page.getByRole('button', { name: new RegExp(theme) }).click();
+    const headline = donation.locator('.donation-headline');
+    assert.equal(await headline.textContent(), '하늘님이 3,000원을 후원하셨습니다');
+    const text = await headline.evaluate(async element => {
+      const entrance = element.closest('[class*="animate-text-"]');
+      await Promise.all((entrance?.getAnimations() ?? []).map(animation => animation.finished));
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = [...range.getClientRects()].filter(rect => rect.width > 0);
+      const canvas = element.closest('.aspect-video').getBoundingClientRect();
+      return {
+        stroke: getComputedStyle(element).webkitTextStrokeWidth,
+        minHeight: Math.min(...lines.map(line => line.height)),
+        fits: lines.every(line => line.left >= canvas.left && line.right <= canvas.right &&
+          line.top >= canvas.top && line.bottom <= canvas.bottom),
+      };
+    });
+    assert.equal(text.stroke, '0px', theme);
+    assert.ok(text.minHeight >= 15 && text.fits, `${theme}: ${JSON.stringify(text)}`);
+  }
   await page.setViewportSize({ width: 1440, height: 960 });
+  await page.getByRole('button', { name: /도네이도 기본/ }).click();
+  await page.getByText('후원 상세 설정', { exact: true }).click();
+  console.log('PASS 모바일 후원 제목 4개 테마의 글자 크기, 캔버스 내 줄바꿈 및 외곽선 제거');
   console.log('PASS 후원 금액·효과 선택, 동일 효과 재생, 방송 연결 분리');
 
   await button('설정 저장').click();

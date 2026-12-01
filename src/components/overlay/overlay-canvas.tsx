@@ -39,9 +39,12 @@ export type OverlayCanvasAlign = 'center' | 'top';
 export function OverlayCanvas({
   children,
   align = 'center',
+  scaleWithZoom = false,
 }: {
   children: React.ReactNode;
   align?: OverlayCanvasAlign;
+  /** 작은 후원 미리보기에서 글자를 최종 크기로 그린다. */
+  scaleWithZoom?: boolean;
 }) {
   const boxRef = React.useRef<HTMLDivElement>(null);
   const [box, setBox] = React.useState<{ w: number; h: number } | null>(null);
@@ -160,6 +163,7 @@ export function OverlayCanvas({
   */
 
   const scale = box ? Math.min(box.w / OVERLAY_CANVAS_WIDTH, box.h / OVERLAY_CANVAS_HEIGHT) : 0;
+  const zoom = scale || 1;
   // 축소한 캔버스를 틀 한가운데에 놓는다. 좌표 계산을 직접 하므로 브라우저별 차이가 없다.
   const offsetX = box ? (box.w - OVERLAY_CANVAS_WIDTH * scale) / 2 : 0;
   const offsetY = box ? (align === 'top' ? 0 : (box.h - OVERLAY_CANVAS_HEIGHT * scale) / 2) : 0;
@@ -171,14 +175,17 @@ export function OverlayCanvas({
         style={{
           width: OVERLAY_CANVAS_WIDTH,
           height: OVERLAY_CANVAS_HEIGHT,
-          transformOrigin: 'top left',
-          transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})`,
+          // CSS zoom은 작은 글자를 축소된 크기에 맞춰 그린다. layout containment는
+          // transform 없이도 안쪽 fixed 레이어의 기준을 1920×1080 캔버스로 유지한다.
+          ...(scaleWithZoom
+            ? { zoom, contain: 'layout', left: offsetX / zoom, top: offsetY / zoom }
+            : { transformOrigin: 'top left', transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})` }),
           // 배율을 재기 전(첫 페인트)에는 1920x1080 원본이 잠깐 보이지 않도록 감춘다.
           visibility: scale > 0 ? 'visible' : 'hidden',
           ['--ovh' as string]: `${OVERLAY_CANVAS_HEIGHT}px`,
           // 가로 이동 연출(캐릭터 퍼레이드)의 기준 폭. 뷰포트 단위를 쓰면 축소 미리보기에서 어긋난다.
           ['--ovw' as string]: `${OVERLAY_CANVAS_WIDTH}px`,
-          ['--ovs' as string]: String(scale || 1),
+          ['--ovs' as string]: String(zoom),
         }}
       >
         {children}

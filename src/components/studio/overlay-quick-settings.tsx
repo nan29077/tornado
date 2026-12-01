@@ -241,7 +241,7 @@ export function OverlayQuickSettings({
   const visibleEffects = allEffects ? EFFECTS : selected && !featured.includes(selected) ? [selected, ...featured] : featured;
   const level = levels.reduce((value, tier) => amount >= tier.minAmount ? tier.level : value, 1);
   return (
-    <OverlayWorkspace title="후원 미리보기" preview={
+    <OverlayWorkspace title="후원 미리보기" scaleWithZoom preview={
       <OverlayClient key={replay} creatorId={creatorId} token="" muted layout={layout} theme={theme} textAnim={textAnim}
         position={position} sample={{
           eventId: String(replay), creatorId, donationId: null, donorName: anonymize ? '익명의 후원자' : '하늘',
@@ -851,8 +851,8 @@ function TextAnimPreview({ value, theme }: { value: OverlayTextAnim; theme: stri
 
   return (
     <span
-      className={cx('block w-full text-left text-[17px] font-black leading-tight', TEXT_ANIM_CLASS[resolved])}
-      style={{ ...OUTLINE_PREVIEW, color }}
+      className={cx('donation-preview-label block w-full text-left text-[17px] font-bold leading-snug', TEXT_ANIM_CLASS[resolved])}
+      style={{ color }}
     >
       <span>{cut(head, 0)}</span>
       <span style={{ color: accent }}>{cut(amount, head.length)}</span>
@@ -863,14 +863,6 @@ function TextAnimPreview({ value, theme }: { value: OverlayTextAnim; theme: stri
 
 // ---------------------------------------------------------------- 테마 미리보기
 
-/** 미리보기용 글자 테두리. 방송 화면에서 쓰는 것과 같은 방식(두께만 비례해 줄임). */
-const OUTLINE_PREVIEW: React.CSSProperties = {
-  WebkitTextStrokeWidth: '2.5px',
-  WebkitTextStrokeColor: '#17161a',
-  paintOrder: 'stroke fill',
-  textShadow: '0 2px 6px rgba(0,0,0,0.55)',
-};
-
 function ThemePreview({ theme }: { theme: string }) {
   /**
    * 실제 방송 화면(1920x1080)의 축소판이다. 작은 칸이라 크기를 그대로 줄 수는 없지만,
@@ -879,7 +871,7 @@ function ThemePreview({ theme }: { theme: string }) {
    */
   const sample = (
     <>
-      홍길동님이 <b className="font-black">5,000원</b>을 후원하셨습니다
+      홍길동님이 <b>5,000원</b>을 후원하셨습니다
     </>
   );
 
@@ -887,7 +879,7 @@ function ThemePreview({ theme }: { theme: string }) {
     return (
       <span className="grid h-24 place-items-center bg-[#3a3a42] px-3">
         <span className="w-full max-w-[200px] rounded-lg border border-white/40 bg-white/95 px-3 py-2 text-center shadow">
-          <span className="block text-[11px] font-extrabold text-ink-900">{sample}</span>
+          <span className="donation-preview-label block text-sm font-semibold text-ink-900">{sample}</span>
         </span>
       </span>
     );
@@ -896,10 +888,7 @@ function ThemePreview({ theme }: { theme: string }) {
   if (theme === 'MINIMAL') {
     return (
       <span className="grid h-24 place-items-center bg-[#3a3a42] px-3">
-        <span
-          className="block w-full text-left text-[15px] font-black leading-tight text-white"
-          style={OUTLINE_PREVIEW}
-        >
+        <span className="donation-preview-label block w-full text-left text-[15px] font-bold leading-snug text-white">
           {sample}
         </span>
       </span>
@@ -909,11 +898,8 @@ function ThemePreview({ theme }: { theme: string }) {
   if (theme === 'NEON') {
     return (
       <span className="grid h-24 place-items-center bg-[#101a2e] px-3">
-        <span
-          className="block w-full text-left text-[15px] font-black leading-tight text-[#e8fdff]"
-          style={{ ...OUTLINE_PREVIEW, textShadow: '0 0 10px rgba(34,211,238,0.9)' }}
-        >
-          홍길동님이 <b className="font-black text-[#22d3ee]">5,000원</b>을 후원하셨습니다
+        <span className="donation-preview-label block w-full text-left text-[15px] font-bold leading-snug text-[#e8fdff]">
+          홍길동님이 <b className="text-[#22d3ee]">5,000원</b>을 후원하셨습니다
         </span>
       </span>
     );
@@ -921,11 +907,8 @@ function ThemePreview({ theme }: { theme: string }) {
 
   return (
     <span className="grid h-24 place-items-center bg-[#3a3a42] px-3">
-      <span
-        className="block w-full text-left text-[15px] font-black leading-tight text-white"
-        style={OUTLINE_PREVIEW}
-      >
-        홍길동님이 <b className="font-black text-[#ffc632]">5,000원</b>을 후원하셨습니다
+      <span className="donation-preview-label block w-full text-left text-[15px] font-bold leading-snug text-white">
+        홍길동님이 <b className="text-[#ffc632]">5,000원</b>을 후원하셨습니다
       </span>
     </span>
   );

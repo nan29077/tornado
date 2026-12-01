@@ -3,17 +3,18 @@
 import { useState, type ReactNode } from 'react';
 import { OverlayCanvas } from '@/components/overlay/overlay-canvas';
 
-export function OverlayWorkspace({ title, preview, children }: {
+export function OverlayWorkspace({ title, preview, children, scaleWithZoom }: {
   title: string;
   preview: ReactNode;
   children: ReactNode;
+  scaleWithZoom?: boolean;
 }) {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <section aria-label={title} className="min-w-0 lg:sticky lg:top-[calc(var(--console-header-h)+var(--overlay-tabbar-h))]">
         <h2 className="mb-2 text-base font-bold">{title}</h2>
-        <div className="relative isolate aspect-video overflow-hidden rounded-2xl bg-ink-800 [transform:translateZ(0)]">
-          <OverlayCanvas>{preview}</OverlayCanvas>
+        <div className="relative isolate aspect-video overflow-hidden rounded-2xl bg-ink-800 [contain:layout]">
+          <OverlayCanvas scaleWithZoom={scaleWithZoom}>{preview}</OverlayCanvas>
         </div>
       </section>
       <div className="min-w-0 space-y-4">{children}</div>

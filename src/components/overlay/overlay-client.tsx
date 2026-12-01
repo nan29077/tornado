@@ -1050,8 +1050,12 @@ export function OverlayClient({
           // 파티클은 화면 전체 연출이라 함께 움직이면 어색하다.
           <div
             ref={bannerBoxRef}
-            className={`flex flex-col gap-0 ${plainTheme ? 'items-start' : 'items-center'}`}
-            style={{ transform: overlayLayoutTransform(activeLayout), transformOrigin: 'center' }}
+            className={`flex flex-col gap-0 ${sampleMode ? 'donation-preview max-w-full' : ''} ${plainTheme ? 'items-start' : 'items-center'}`}
+            style={{
+              transform: overlayLayoutTransform(activeLayout),
+              transformOrigin: 'center',
+              ...(sampleMode && { '--donation-layout-scale': activeLayout.scalePct / 100 }),
+            } as React.CSSProperties}
           >
             {plainTheme ? (
               /*
@@ -1066,6 +1070,7 @@ export function OverlayClient({
                 theme={plainTheme}
                 textAnim={activeTextAnim}
                 sticker={sticker}
+                studioSample={sampleMode}
               />
             ) : (
               <>
@@ -1136,6 +1141,7 @@ function PlainDonationAlert({
   theme,
   textAnim,
   sticker,
+  studioSample,
 }: {
   payload: OverlayPayload;
   leaving: boolean;
@@ -1144,6 +1150,7 @@ function PlainDonationAlert({
   /** 등장 애니메이션. 크리에이터 설정(또는 금액 레벨 자동)에서 정해진 값. */
   textAnim: ResolvedTextAnim;
   sticker: React.ReactNode;
+  studioSample: boolean;
 }) {
   const p = PLAIN_THEMES[theme];
   const amountText = payload.amount ? `${formatNumber(BigInt(payload.amount))}원` : '';
@@ -1169,7 +1176,7 @@ function PlainDonationAlert({
   const shownMessage = typing ? message.slice(0, Math.max(0, revealed - headlineLen)) : message;
 
   /** 글자 테두리. 두 줄로 나눠 두면 제목·본문이 같은 규칙을 쓴다. */
-  const outline: React.CSSProperties = {
+  const outline: React.CSSProperties | undefined = studioSample ? undefined : {
     WebkitTextStrokeWidth: `${p.strokeWidth}px`,
     WebkitTextStrokeColor: p.stroke,
     paintOrder: 'stroke fill',
@@ -1194,7 +1201,7 @@ function PlainDonationAlert({
         ) : null}
 
         <p
-          className="break-keep text-[64px] font-black leading-[1.18] tracking-[-0.01em]"
+          className="donation-headline break-keep text-[64px] font-black leading-[1.18] tracking-[-0.01em]"
           style={{ ...outline, color: p.text }}
         >
           {shownHeadline.map((seg, i) => (
@@ -1213,8 +1220,12 @@ function PlainDonationAlert({
             타이핑 중에는 아직 안 나온 글자가 있어도 줄이 튀지 않도록 자리를 미리 잡아 둔다.
           */
           <p
-            className="mt-3 line-clamp-3 break-keep text-[46px] font-extrabold leading-[1.3]"
-            style={{ ...outline, WebkitTextStrokeWidth: `${p.strokeWidth - 2}px`, color: p.message }}
+            className="donation-message mt-3 line-clamp-3 break-keep text-[46px] font-extrabold leading-[1.3]"
+            style={{
+              ...outline,
+              WebkitTextStrokeWidth: outline ? `${p.strokeWidth - 2}px` : undefined,
+              color: p.message,
+            }}
           >
             {shownMessage}
           </p>
@@ -1253,7 +1264,7 @@ function DonationCard({
 
   return (
     <div
-      className={`relative w-[420px] max-w-full rounded-[18px] border px-5 py-4 ${t.card} ${
+      className={`donation-card relative w-[420px] max-w-full rounded-[18px] border px-5 py-4 ${t.card} ${
         leaving ? 'animate-tornado-out' : TEXT_ANIM_CLASS[textAnim]
       }`}
     >
@@ -1266,11 +1277,11 @@ function DonationCard({
       <div className="flex items-center gap-3">
         <TornadoSwirl className={t.swirl} />
         <div className="min-w-0 flex-1">
-          <p className={`truncate text-[16px] font-extrabold leading-tight tracking-tight ${t.title}`}>
+          <p className={`donation-headline truncate text-[16px] font-extrabold leading-tight tracking-tight ${t.title}`}>
             {shownHeadline}
           </p>
           {fullMessage ? (
-            <p className={`mt-1.5 break-words text-[13px] leading-snug ${t.message}`}>{message}</p>
+            <p className={`donation-message mt-1.5 break-words text-[13px] leading-snug ${t.message}`}>{message}</p>
           ) : null}
         </div>
       </div>

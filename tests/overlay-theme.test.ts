@@ -111,9 +111,9 @@ describe('스튜디오 설정 화면', () => {
     }
   });
 
-  it('작은 미리보기도 실제와 같은 방식으로 그린다', () => {
-    // 미리보기가 상자를 그리는데 실제는 안 그리면, 고른 것과 다른 것이 방송에 나간다.
-    expect(src).toContain('OUTLINE_PREVIEW');
-    expect(src).toContain("paintOrder: 'stroke fill'");
+  it('작은 미리보기에는 방송용 글자 외곽선을 적용하지 않는다', () => {
+    expect(src).toContain('donation-preview-label');
+    expect(src).not.toContain('WebkitTextStrokeWidth');
+    expect(read(OVERLAY)).toContain('studioSample ? undefined');
   });
 });

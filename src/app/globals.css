@@ -1048,6 +1048,52 @@ a {
 }
 .animate-text-shake { animation: donaido-text-shake 780ms cubic-bezier(0.3, 0.7, 0.4, 1) both; }
 
+/* 작은 스튜디오 화면에서는 한글과 숫자가 같은 글꼴로, 읽을 수 있는 크기로 표시되게 한다. */
+.donation-preview {
+  --donation-preview-scale: calc(var(--ovs, 1) * var(--donation-layout-scale, 1));
+}
+
+.donation-preview,
+.donation-preview-label {
+  font-family: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans KR", system-ui, sans-serif;
+}
+
+.donation-preview .donation-headline,
+.donation-preview .donation-message {
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 2px rgb(0 0 0 / 40%);
+}
+
+.donation-preview .donation-headline {
+  font-size: max(64px, calc(16px / var(--donation-preview-scale)));
+  font-weight: 700;
+}
+
+.donation-preview .donation-message {
+  font-size: max(46px, calc(13px / var(--donation-preview-scale)));
+  font-weight: 500;
+}
+
+.donation-preview .donation-card {
+  width: max(420px, calc(224px / var(--donation-preview-scale)));
+}
+
+.donation-preview .donation-card .donation-headline,
+.donation-preview .donation-card .donation-message {
+  text-shadow: none;
+}
+
+.donation-preview .donation-card .donation-headline {
+  font-size: calc(16px / var(--donation-preview-scale));
+  white-space: normal;
+}
+
+.donation-preview .donation-card .donation-message {
+  font-size: calc(13px / var(--donation-preview-scale));
+}
+
 /* -------------------------------------------------------------------------
    금액별 차등 효과 — 캐릭터 등장 · 화면 테두리 빛나기
    ------------------------------------------------------------------------- */
