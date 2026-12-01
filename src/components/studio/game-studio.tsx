@@ -16,9 +16,7 @@ import {
   MessageSquare,
   MonitorPlay,
   Network,
-  Pencil,
   Play,
-  Plus,
   QrCode,
   RotateCcw,
   Square,
@@ -30,13 +28,18 @@ import {
   X,
   Zap,
 } from '@/components/brand/icons';
-import { Badge, Button, Card, CardTitle, EmptyState, Notice, SectionTitle, cx } from '@/components/ui';
+import { Badge, Button, Card, CardTitle, Notice, SectionTitle, cx } from '@/components/ui';
 import { formatKst } from '@/lib/datetime';
 import { Portal } from '@/components/ui/portal';
 import { ConfirmDialog, type ConfirmPhase } from '@/components/studio/confirm-dialog';
 import { CopyButton } from '@/components/studio/copy';
+import { GameOverlayClient } from '@/components/overlay/game-overlay-client';
+import { OverlayWorkspace } from './overlay-workspace';
+import { gamePreviewState } from '@/lib/game-preview';
+import type { OverlayLayout } from '@/lib/overlay-layout';
 import { GameForm, emptyGameForm, type GameFormValue } from '@/components/studio/game-form';
 import {
+  GAME_TYPES,
   GAME_TYPE_META,
   ROUND_STATUS_LABEL,
   usesChoices,
@@ -165,7 +168,26 @@ function messageForStatus(status: number): string {
   return `처리에 실패했습니다. (${status})`;
 }
 
-export function GameStudio({ creatorId, compact = false }: { creatorId: string; compact?: boolean }) {
+function templateFor(type: GameType): GameFormValue {
+  const value = emptyGameForm(type);
+  value.title = GAME_TYPE_META[type].label;
+  if (usesItems(type)) value.items = ['하늘', '바다', '별빛'];
+  if (type === 'LADDER') value.config.destinations = ['응원', '한 곡 더', '다시 도전'];
+  if (usesChoices(type)) value.config.choices = ['바다', '산'];
+  if (type === 'VOTE') value.config.topic = '다음 방송 장소는?';
+  if (type === 'QUIZ') value.config.question = '파도가 치는 곳은?';
+  return value;
+}
+
+function savedForm(game: GameRow): GameFormValue {
+  return {
+    type: game.type as GameType, title: game.title, items: game.items,
+    config: game.config, entryMode: game.entryMode as GameFormValue['entryMode'],
+    donationMinAmount: game.donationMinAmount, autoCloseSec: game.autoCloseSec,
+  };
+}
+
+export function GameStudio({ creatorId, compact = false, layout }: { creatorId: string; compact?: boolean; layout?: OverlayLayout }) {
   const [games, setGames] = React.useState<GameRow[]>([]);
   const [history, setHistory] = React.useState<HistoryRow[]>([]);
   const [state, setState] = React.useState<StudioState | null>(null);
@@ -182,7 +204,6 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
   const [problem, setProblem] = React.useState<{ scope: ErrorScope; text: string } | null>(null);
 
   const [form, setForm] = React.useState<GameFormValue | null>(null);
-  const [editingId, setEditingId] = React.useState<string | null>(null);
   const [qrOpen, setQrOpen] = React.useState(false);
   /**
    * 지금 시작 요청을 보낸 게임.
@@ -192,18 +213,28 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
    * 누른 카드에만 진행 표시를 주고, 나머지는 조용히 잠그기만 한다.
    */
   const [pendingGameId, setPendingGameId] = React.useState<string | null>(null);
-  const [previewGameId, setPreviewGameId] = React.useState<string | null>(null);
+  const [selection, setSelection] = React.useState<{ type: GameType; id?: string }>({ type: 'ROULETTE' });
+  const [replay, setReplay] = React.useState(0);
+  const selectedGame = games.find(game => game.id === selection.id);
+  const initialForm = selectedGame ? savedForm(selectedGame) : templateFor(selection.type);
+  const editingId = selection.id;
+  const dirty = form !== null && JSON.stringify(form) !== JSON.stringify(initialForm);
+  const draft = form ?? initialForm;
+  const sample = gamePreviewState(creatorId, { ...draft, id: selectedGame?.id ?? draft.type }, null);
+  if (sample.type === 'ROULETTE' && sample.items.length > 1) {
+    sample.status = 'RESULT';
+    sample.result = { winnerIndex: 0, winner: sample.items[0] };
+  }
+  const selectedLive = Boolean(selectedGame && state?.gameId === selectedGame.id);
 
-  /**
-   * [미리보기] 를 토글할 때 BroadcastPreview 의 게임 iframe URL 도 함께 갱신한다.
-   * CustomEvent 로 같은 페이지에 있는 BroadcastPreview 에 게임 ID 를 전달한다.
-   */
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    window.dispatchEvent(
-      new CustomEvent('donaido-preview-game', { detail: { gameId: previewGameId } }),
-    );
-  }, [previewGameId]);
+  function selectGame(type: GameType, game?: GameRow) {
+    if (dirty && !window.confirm('작성 중인 변경을 버리고 다른 게임을 볼까요?')) return;
+    setSelection({ type, id: game?.id });
+    setReplay(n => n + 1);
+    setProblem(null);
+    if (game && state?.gameId === game.id) setForm(null);
+    else setForm(game ? savedForm(game) : templateFor(type));
+  }
   const [removeTarget, setRemoveTarget] = React.useState<GameRow | null>(null);
   const [removePhase, setRemovePhase] = React.useState<ConfirmPhase>('closed');
   /**
@@ -213,41 +244,6 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
    */
   const [overlayOffPhase, setOverlayOffPhase] = React.useState<ConfirmPhase>('closed');
 
-
-  /**
-   * [게임 관리] 팝업. 열려 있는 탭 이름이 그대로 상태다(null 이면 닫힘).
-   *
-   * 접었다 펴는 방식은 이 열에 내용이 그대로 쌓여 진행 컨트롤을 화면 밖으로 밀어냈다.
-   * 넓은 팝업으로 옮겨 게임 카드가 눌리지 않게 한다.
-   */
-  const [manageTab, setManageTab] = React.useState<'games' | 'history' | null>(null);
-
-  const openManage = React.useCallback(
-    (tab: 'games' | 'history', newGame = false) => {
-      setManageTab(tab);
-      if (newGame) {
-        setEditingId(null);
-        setProblem(null);
-        setForm(emptyGameForm());
-      }
-    },
-    [],
-  );
-
-  /**
-   * 닫을 때 작성 중이던 내용도 함께 정리한다. 다음에 열었을 때 옛 입력이 남아 있으면 헷갈린다.
-   *
-   * **미리보기(previewGameId)는 건드리지 않는다.** 예전에는 여기서 null 로 되돌렸는데,
-   * 미리보기는 팝업에 가려 보이지 않는 위쪽 [방송 화면] 에 그려지므로 결과가 이랬다.
-   *   [미리보기] 클릭 → 팝업에 가려 안 보임 → 팝업 닫기 → 그 순간 미리보기도 꺼짐
-   * 사용자에게는 "눌렀는데 아무것도 안 보인다" 로만 보였다. 닫아도 유지해야 볼 수 있다.
-   */
-  const closeManage = React.useCallback(() => {
-    setManageTab(null);
-    setForm(null);
-    setEditingId(null);
-    setProblem(null);
-  }, []);
 
   const toastTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -368,17 +364,13 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
     [state, load, fail],
   );
 
-  /** 이 페이지 위쪽 [방송 화면] 으로 옮겨 준다. 미리보기는 한 곳에만 둔다. */
-  const showBroadcast = React.useCallback((sampleGameId?: string) => {
-    if (typeof document === 'undefined') return;
-    const el = document.getElementById('broadcast-preview');
-    if (el) {
-      window.dispatchEvent(new CustomEvent('donaido-preview-focus', { detail: { target: 'game' } }));
-    } else {
-      const sample = sampleGameId ? `&sample=${encodeURIComponent(sampleGameId)}` : '';
-      window.open(`/overlay/${encodeURIComponent(creatorId)}/game?preview=1&debug=1${sample}`, '_blank', 'noopener');
+  const showBroadcast = React.useCallback(() => {
+    const tools = document.querySelector<HTMLDetailsElement>('#broadcast-tools');
+    if (tools) {
+      tools.open = true;
+      tools.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [creatorId]);
+  }, []);
 
   /**
    * 참여 링크를 유튜브 라이브 채팅에 올린다.
@@ -440,8 +432,7 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
           return;
         }
         setState(data.state ?? null);
-        setPreviewGameId(null);
-        showBroadcast();
+
         showToast('방송 화면에 띄웠습니다');
         void load();
       } catch {
@@ -453,7 +444,7 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
         setPendingGameId(null);
       }
     },
-    [load, showToast, fail, gameEnabled, overlayConfigured, showBroadcast, state],
+    [load, showToast, fail, gameEnabled, overlayConfigured, state],
   );
 
   const applyGameOverlay = React.useCallback(async (next: boolean) => {
@@ -482,7 +473,7 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
   }, [fail, showToast, load]);
 
   /** 스위치 클릭. 끄는 경우에만(진행 중인 게임이 있으면) 확인 다이얼로그를 띄운다. */
-  const toggleGameOverlay = React.useCallback(() => {
+  const toggleGameOverlay = () => {
     if (!overlayConfigured || settingBusy) return;
     const next = !gameEnabled;
     if (!next && state) {
@@ -490,7 +481,7 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
       return;
     }
     void applyGameOverlay(next);
-  }, [overlayConfigured, settingBusy, gameEnabled, state, applyGameOverlay]);
+  };
 
   // ------------------------------------------------------- 주 동작 결정
   const primary = React.useMemo(() => {
@@ -562,7 +553,7 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
       if (e.repeat) return;
       // target 이 항상 요소인 것은 아니다(window 로 들어오는 합성 이벤트 등). 먼저 좁혀 둔다.
       const el = e.target instanceof HTMLElement ? e.target : null;
-      if (el && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName)) return;
+      if (el?.closest('input, textarea, select, button, a, summary')) return;
       if (el?.isContentEditable) return;
       if (el?.getAttribute('role') === 'button') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -634,9 +625,10 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
         return;
       }
       setForm(null);
-      setEditingId(null);
+      const id = editingId ?? data.id;
+      await load();
+      setSelection({ type: form.type, id });
       showToast(editingId ? '수정했습니다' : '게임을 만들었습니다');
-      void load();
     } catch {
       fail('form', NETWORK_ERROR);
     } finally {
@@ -658,7 +650,8 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
         return;
       }
       setRemovePhase('done');
-      if (previewGameId === removeTarget.id) setPreviewGameId(null);
+      setSelection({ type: removeTarget.type as GameType });
+      setForm(null);
       void load();
     } catch {
       setRemovePhase('closed');
@@ -688,6 +681,57 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
 
   return (
     <div className={compact ? 'space-y-4' : 'space-y-6'}>
+      {!compact && (
+        <OverlayWorkspace title="게임 미리보기" preview={
+          <GameOverlayClient key={replay} creatorId={creatorId} token="" layout={layout} sampleMode
+            sample={sample} />
+        }>
+          <section id="studio-game-picker">
+            <SectionTitle title="게임 선택" />
+            <div className="grid grid-cols-2 gap-2">
+              {GAME_TYPES.map(type => {
+                const meta = GAME_TYPE_META[type];
+                const Icon = ICONS[meta.icon] ?? Gamepad2;
+                return <Button key={type} size="sm" variant={!selectedGame && selection.type === type ? 'primary' : 'secondary'}
+                  aria-pressed={!selectedGame && selection.type === type} disabled={busy} onClick={() => selectGame(type)}>
+                  <Icon size={16} /> {meta.label}
+                </Button>;
+              })}
+            </div>
+          </section>
+          {games.length > 0 && <label className="block text-sm font-bold">
+            내 게임
+            <select className="mt-2 block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3"
+              value={selectedGame?.id ?? ''} disabled={busy} onChange={e => {
+                const game = games.find(g => g.id === e.target.value);
+                if (game) selectGame(game.type as GameType, game);
+              }}>
+              <option value="" disabled>저장한 게임 선택</option>
+              {games.map(game => <option key={game.id} value={game.id}>{game.title}</option>)}
+            </select>
+          </label>}
+          {loading && <p className="text-sm text-ink-500">내 게임을 불러오는 중입니다.</p>}
+          {problem && problem.scope !== 'control' && <Notice tone="danger">{problem.text}</Notice>}
+          {form && !selectedLive ? (
+            <GameForm key={selectedGame?.id ?? selection.type} value={form} onChange={setForm}
+              onSubmit={saveForm} onCancel={() => { setForm(null); setProblem(null); }} busy={busy}
+              fixedType mode={editingId ? 'edit' : 'create'} />
+          ) : !selectedLive && (
+            <Button size="sm" variant="secondary" disabled={busy}
+              onClick={() => selectGame(selection.type, selectedGame)}>게임 설정 열기</Button>
+          )}
+          {selectedGame && <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy || !gameEnabled || selectedLive || dirty}
+              onClick={() => void startGame(selectedGame.id)}>
+              <Play size={16} /> {selectedLive ? '방송 중' : state ? '이 게임으로 바꾸기' : '방송에 띄우기'}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy || selectedLive}
+              onClick={() => { setRemoveTarget(selectedGame); setRemovePhase('ask'); }}>
+              <Trash2 size={16} /> 삭제
+            </Button>
+          </div>}
+        </OverlayWorkspace>
+      )}
       {/*
         게임 오버레이 사용 스위치.
 
@@ -755,29 +799,6 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
         </Notice>
       ) : null}
 
-      {/*
-        샘플 미리보기를 켜 둔 상태 표시 + 끄는 곳.
-
-        [미리보기] 는 이제 팝업을 닫고 위쪽 [방송 화면] 으로 데려가므로, 끄는 버튼이 팝업
-        안에만 있으면 팝업을 다시 열어야 끌 수 있다. 켜 둔 사실 자체도 잊기 쉬워서
-        "방송 화면에 왜 이 게임이 떠 있지?" 가 된다. 켜져 있는 동안 여기에 계속 보여 준다.
-      */}
-      {previewGameId ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50/60 px-3 py-2.5">
-          <span className="text-[12.5px] font-bold text-ink-700">
-            <Eye size={14} strokeWidth={1.8} className="mr-1 inline-block align-[-2px] text-brand-700" />
-            {games.find((g) => g.id === previewGameId)?.title ?? '게임'} 미리보기를 방송 화면에 띄우는 중입니다
-            <span className="ml-1 font-semibold text-ink-400">— 실제 방송에는 나가지 않습니다</span>
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => setPreviewGameId(null)}>
-            <EyeOff size={15} strokeWidth={1.8} /> 미리보기 끄기
-          </Button>
-        </div>
-      ) : null}
-      {/*
-        진행 컨트롤에서 난 오류만 여기에 띄운다. 목록·폼에서 난 오류는 그 자리에 띄운다.
-        단 팝아웃 창(compact)은 목록·폼 자체가 없으므로 모든 오류를 여기서 받는다.
-      */}
       {problem && (compact || problem.scope === 'control') ? (
         <Notice tone="danger">{problem.text}</Notice>
       ) : null}
@@ -838,7 +859,7 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
           settingBusy={settingBusy}
           overlayConfigured={overlayConfigured}
           onToggleOverlay={() => toggleGameOverlay()}
-          onChangeGame={compact ? undefined : () => openManage('games')}
+          onChangeGame={compact ? undefined : () => document.getElementById('studio-game-picker')?.scrollIntoView({ block: 'center' })}
           onPrimary={runPrimary}
           onAction={control}
           onQr={() => setQrOpen(true)}
@@ -861,66 +882,7 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
             />
           </div>
         </Card>
-      ) : (
-        <Card>
-          <EmptyState
-            title="지금 방송 화면에 띄운 게임이 없습니다"
-            description="[게임 고르기]에서 게임을 띄우면 여기에 진행 버튼이 나타납니다."
-            action={
-              <Button onClick={() => openManage('games')} disabled={busy || !gameEnabled}>
-                <Gamepad2 size={16} strokeWidth={1.8} /> 게임 고르기
-              </Button>
-            }
-          />
-        </Card>
-      )}
-
-      {compact ? null : (
-        /*
-          게임 관리는 **팝업으로 연다.**
-
-          예전에는 이 자리에서 접었다 펴는 방식(<details>)이었다. 펼치면 [내 게임] 카드와
-          [지난 게임 결과]가 이 열에 그대로 쌓여, 위쪽 진행 컨트롤과 미리보기가 화면 밖으로
-          밀려 올라갔다. 좁은 열이라 게임 카드도 눌려서 제목이 잘리고 버튼이 두 줄로 접혔다.
-          "펼치면 오히려 보기 힘들다" 는 상태였다.
-
-          이제 이 자리에는 **버튼만** 두고, 실제 관리는 넓은 팝업에서 한다.
-          팝업은 진행 화면을 가리지 않고 닫으면 원래 자리로 돌아온다.
-        */
-        <Card>
-          <div className="flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-ink-100 text-ink-500">
-              <Gamepad2 size={20} strokeWidth={1.7} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <CardTitle>게임 관리</CardTitle>
-              <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-400">
-                게임 만들기 · 수정 · 방송에 띄우기를 한곳에서 합니다.
-              </p>
-            </div>
-          </div>
-
-          {/*
-            버튼은 좁은 열에서 세로로, 넓어지면 가로로 나란히 둔다.
-            `sm:` 는 화면 너비 기준이라 좁은 오른쪽 열에서도 3칸으로 눌렸다.
-            이 열의 너비를 보는 컨테이너 쿼리를 쓴다.
-          */}
-          <div className="@container/manage mt-4">
-            <div className="grid gap-2 @md/manage:grid-cols-3">
-              <Button size="sm" onClick={() => openManage('games', true)}>
-                <Plus size={15} strokeWidth={2} /> 새 게임 만들기
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => openManage('games')}>
-                <ListOrdered size={15} strokeWidth={1.8} /> 내 게임 {games.length}개
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => openManage('history')}>
-                <Trophy size={15} strokeWidth={1.8} /> 지난 게임 결과
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
-
+      ) : null}
       {/* QR 크게 보기 */}
       {qrOpen && state?.joinUrl ? (
         <Portal>
@@ -940,339 +902,66 @@ export function GameStudio({ creatorId, compact = false }: { creatorId: string; 
         </Portal>
       ) : null}
 
-      {/* 게임 관리 팝업 — 만들기 · 수정 · 삭제 · 미리보기 / 지난 게임 결과 */}
-      {manageTab ? (
-        <Portal>
-          <div
-            className="fixed inset-0 z-[85] grid place-items-center bg-ink-900/45 p-3 sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-label="게임 관리"
-            /* 작성 중인 내용이 있으면 바깥을 눌러도 닫지 않는다. 실수로 다 날아간다. */
-            onClick={() => {
-              if (!form) closeManage();
-            }}
-          >
-            <div
-              className="flex max-h-[90dvh] w-full max-w-[900px] flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-[var(--shadow-panel)]"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-3 border-b border-ink-100 px-5 py-4">
-                <div className="min-w-0">
-                  <span className="block text-[15px] font-black text-ink-900">게임 관리</span>
-                  <span className="mt-0.5 block text-[12px] leading-relaxed text-ink-400">
-                    만들기 · 수정 · 미리보기 · <b className="text-ink-600">방송에 띄우기</b>를 여기서 다 합니다.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="닫기"
-                  onClick={closeManage}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-400 hover:bg-ink-50 hover:text-ink-700"
-                >
-                  <X size={17} strokeWidth={2} />
-                </button>
-              </div>
-
-              <div className="flex gap-1 border-b border-ink-100 px-5">
-                {([
-                  { key: 'games' as const, label: `내 게임 ${games.length}` },
-                  { key: 'history' as const, label: '지난 게임 결과' },
-                ]).map((t) => (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => setManageTab(t.key)}
-                    className={cx(
-                      'relative -mb-px border-b-2 px-3 py-2.5 text-[13px] font-bold transition-colors',
-                      manageTab === t.key
-                        ? 'border-brand-500 text-ink-900'
-                        : 'border-transparent text-ink-400 hover:text-ink-700',
-                    )}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-                {manageTab === 'games' ? (
-            <section>
-              <SectionTitle
-                title="내 게임"
-                description="고르고 → 미리 보고 → 방송에 띄웁니다."
-                action={
-                  form ? null : (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEditingId(null);
-                        setProblem(null);
-                        setForm(emptyGameForm());
-                      }}
-                    >
-                      <Plus size={15} strokeWidth={2} /> 새 게임 만들기
-                    </Button>
-                  )
-                }
-              />
-
-              {problem?.scope === 'list' ? (
-                <div className="mb-2.5">
-                  <Notice tone="danger">{problem.text}</Notice>
-                </div>
-              ) : null}
-              {form && problem?.scope === 'form' ? (
-                <div className="mb-2.5">
-                  <Notice tone="danger">{problem.text}</Notice>
-                </div>
-              ) : null}
-
-              {form ? (
-                <GameForm
-                  value={form}
-                  onChange={setForm}
-                  onSubmit={saveForm}
-                  onCancel={() => {
-                    setForm(null);
-                    setEditingId(null);
-                    setProblem(null);
-                  }}
-                  busy={busy}
-                  mode={editingId ? 'edit' : 'create'}
-                />
-              ) : loading ? (
-                <Card>
-                  <p className="py-6 text-center text-[13px] text-ink-400">불러오는 중</p>
-                </Card>
-              ) : games.length === 0 ? (
-                <Card>
-                  <EmptyState
-                    title="아직 만든 게임이 없습니다"
-                    description="룰렛·투표·퀴즈 등 8가지 중에서 고를 수 있습니다."
-                    action={
-                      <Button
-                        onClick={() => {
-                          setEditingId(null);
-                          setProblem(null);
-                          setForm(emptyGameForm());
-                        }}
-                      >
-                        첫 게임 만들기
-                      </Button>
-                    }
-                  />
-                </Card>
+      {!compact && (
+        <details className="rounded-2xl border border-ink-100 bg-white p-4">
+          <summary className="cursor-pointer font-bold">지난 게임 결과</summary>
+          <section>
+            <SectionTitle
+              title="지난 게임 결과"
+              description="언제 어떤 게임을 했고 누가 당첨됐는지입니다. 보상을 실제로 전달했으면 체크해 두세요."
+            />
+            <Card>
+              {history.length === 0 ? (
+                <p className="py-4 text-center text-[13px] text-ink-400">아직 진행한 게임이 없습니다.</p>
               ) : (
-                /*
-                  `lg:` 는 **화면 너비** 기준이라, 오른쪽 조작 열이 600px 밖에 안 되는데도
-                  화면만 넓으면 무조건 2단이 됐다. 카드가 290px 로 눌려 제목이 잘리고
-                  버튼이 두 줄로 접혔다. `@container` 는 **이 열의 너비**를 기준으로 하므로
-                  좁은 열에서는 1단, 넓은 화면(후원 탭처럼 폭이 넉넉한 곳)에서는 2단이 된다.
-                */
-                <div className="@container/games">
-                <div className="grid gap-2.5 @2xl/games:grid-cols-2">
-                  {games.map((g) => {
-                    const meta = GAME_TYPE_META[g.type as GameType];
-                    const Icon = ICONS[meta?.icon ?? 'Disc3'] ?? Disc3;
-                    const live = state?.gameId === g.id;
-                    return (
-                      <Card key={g.id}>
-                        <div className="flex items-start gap-3">
-                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
-                            <Icon size={20} strokeWidth={1.7} />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <CardTitle className="truncate">{g.title}</CardTitle>
-                              {live ? <Badge tone="success">방송 중</Badge> : null}
-                            </div>
-                            <p className="mt-0.5 text-[12px] text-ink-400">
-                              {meta?.label}
-                              {usesEntries(g.type) ? ` · ${g.autoCloseSec > 0 ? `${g.autoCloseSec}초 자동 마감` : '수동 마감'}` : ''}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/*
-                          **띄우는 버튼은 여기 있다.**
-
-                          한때 이 목록이 진행 컨트롤 *아래*에 길게 붙어 있던 시절에는, 방송 중에
-                          게임을 바꾸려면 스크롤을 한참 내려야 해서 띄우기 버튼을 따로 뺐었다.
-                          그러다 "[방송에 시작] 버튼이 어디 갔는지 안 보인다" 가 됐다.
-                          이제 목록이 팝업으로 올라와 어디서든 한 번에 열리므로, 고르는 곳과
-                          띄우는 곳을 **같은 자리**에 둔다. 게임을 고르는 사람 입장에서 가장
-                          자연스러운 순서다: 목록에서 찾는다 → 미리 본다 → 띄운다.
-                        */}
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            disabled={busy || !gameEnabled || live}
-                            onClick={() => {
-                              closeManage();
-                              void startGame(g.id);
-                            }}
-                            title={
-                              !gameEnabled
-                                ? '게임 오버레이 사용을 먼저 켜 주세요'
-                                : live
-                                  ? '이미 방송 화면에 떠 있습니다'
-                                  : '이 게임을 방송 화면에 띄웁니다'
-                            }
-                          >
-                            {pendingGameId === g.id ? (
-                              <Loader2 size={15} strokeWidth={1.9} className="animate-spin" />
-                            ) : (
-                              <Play size={15} strokeWidth={1.9} />
-                            )}
-                            {live ? '방송 중' : state ? '이 게임으로 바꾸기' : '방송에 띄우기'}
-                          </Button>
-                          {/*
-                            띄우기 전에 방송 화면을 확인한다.
-                            회차를 만들지 않으므로 [지난 게임 결과]에 아무것도 남지 않는다.
-                          */}
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              if (previewGameId === g.id) {
-                                setPreviewGameId(null);
-                                return;
-                              }
-                              /*
-                                미리보기는 위쪽 [방송 화면] 한 곳에서만 본다. 이 팝업이 화면을
-                                덮고 있으므로, 띄우는 즉시 팝업을 닫고 그 자리로 데려간다.
-                                (예전에는 팝업 안에 작은 iframe 을 하나 더 그렸는데, 같은 화면이
-                                 두 곳에 생기고 카드 아래에 끼어들어 접힌 영역에 묻히곤 했다)
-                              */
-                              setPreviewGameId(g.id);
-                              window.dispatchEvent(new CustomEvent('donaido-preview-game', { detail: { gameId: g.id } }));
-                              closeManage();
-                              showBroadcast(g.id);
-                            }}
-                          >
-                            {previewGameId === g.id ? (
-                              <>
-                                <EyeOff size={15} strokeWidth={1.8} /> 미리보기 끄기
-                              </>
-                            ) : (
-                              <>
-                                <Eye size={15} strokeWidth={1.8} /> 미리보기
-                              </>
-                            )}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={live}
-                            onClick={() => {
-                              setEditingId(g.id);
-                              setProblem(null);
-                              setForm({
-                                type: g.type as GameType,
-                                title: g.title,
-                                items: g.items.length ? g.items : ['', ''],
-                                config: g.config,
-                                entryMode: g.entryMode as GameFormValue['entryMode'],
-                                donationMinAmount: g.donationMinAmount,
-                                autoCloseSec: g.autoCloseSec,
-                              });
-                            }}
-                          >
-                            <Pencil size={15} strokeWidth={1.8} /> 수정
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={live}
-                            onClick={() => {
-                              setRemoveTarget(g);
-                              setRemovePhase('ask');
-                            }}
-                          >
-                            <Trash2 size={15} strokeWidth={1.8} /> 삭제
-                          </Button>
-                        </div>
-                        {live ? (
-                          <p className="mt-2 text-[12px] text-ink-400">
-                            방송 중인 게임은 수정·삭제할 수 없습니다. 화면에서 내린 뒤 바꿔 주세요.
-                          </p>
-                        ) : null}
-
-                        {previewGameId === g.id ? (
-                          <p className="mt-2 text-[12px] font-semibold text-brand-700">
-                            위 [방송 화면] 에서 미리보기 중입니다.
-                          </p>
-                        ) : null}
-                      </Card>
-                    );
-                  })}
-                </div>
-                </div>
-              )}
-            </section>
-                ) : (
-            <section>
-              <SectionTitle
-                title="지난 게임 결과"
-                description="언제 어떤 게임을 했고 누가 당첨됐는지입니다. 보상을 실제로 전달했으면 체크해 두세요."
-              />
-              <Card>
-                {history.length === 0 ? (
-                  <p className="py-4 text-center text-[13px] text-ink-400">아직 진행한 게임이 없습니다.</p>
-                ) : (
-                  <>
-                  <div className="space-y-3">
-                    {history.map((h) => (
-                      <div key={h.id} className="rounded-xl border border-ink-100 px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[13.5px] font-bold text-ink-900">{h.title}</span>
-                          <Badge tone="neutral">{h.seq}번째 진행</Badge>
-                          <span className="text-[12px] text-ink-400">참여 {h.participantCount}명</span>
-                          {/* 날짜가 없으면 어제 건지 지난주 건지 알 수 없어 목록이 의미를 잃는다. */}
-                          <span className="text-[12px] text-ink-400 tabular-nums">
-                            {formatKst(new Date(h.openedAt), false)}
-                            {h.revealedAt ? ' 진행' : ' 시작 (발표 없음)'}
-                          </span>
-                        </div>
-                        {h.winners.length > 0 ? (
-                          <div className="mt-2 space-y-1.5">
-                            {h.winners.map((w) => (
-                              <label key={w.id} className="flex items-center gap-2.5">
-                                <input
-                                  type="checkbox"
-                                  checked={w.fulfilled}
-                                  onChange={(e) => void toggleFulfilled(w.id, e.target.checked)}
-                                  className="h-4 w-4 rounded border-ink-300 text-brand-700 focus:ring-brand-300"
-                                />
-                                <span className="text-[13px] font-semibold text-ink-700">
-                                  {w.rank}등 · {w.name}
-                                  {w.prize ? <span className="ml-1.5 text-ink-400">{w.prize}</span> : null}
-                                </span>
-                                {w.fulfilled ? <Badge tone="success">전달 완료</Badge> : null}
-                              </label>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-1.5 text-[12px] text-ink-400">당첨자 기록이 없는 진행입니다.</p>
-                        )}
+                <>
+                <div className="space-y-3">
+                  {history.map((h) => (
+                    <div key={h.id} className="rounded-xl border border-ink-100 px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13.5px] font-bold text-ink-900">{h.title}</span>
+                        <Badge tone="neutral">{h.seq}번째 진행</Badge>
+                        <span className="text-[12px] text-ink-400">참여 {h.participantCount}명</span>
+                        {/* 날짜가 없으면 어제 건지 지난주 건지 알 수 없어 목록이 의미를 잃는다. */}
+                        <span className="text-[12px] text-ink-400 tabular-nums">
+                          {formatKst(new Date(h.openedAt), false)}
+                          {h.revealedAt ? ' 진행' : ' 시작 (발표 없음)'}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-[11.5px] leading-relaxed text-ink-400">
-                    게임을 삭제해도 이 기록은 남습니다. 당첨자와 보상을 나중에 확인할 수 있어야 하기 때문입니다.
-                    최근 20건까지 보여 줍니다.
-                  </p>
-                  </>
-                )}
-              </Card>
-            </section>
-                )}
-              </div>
-            </div>
-          </div>
-        </Portal>
-      ) : null}
+                      {h.winners.length > 0 ? (
+                        <div className="mt-2 space-y-1.5">
+                          {h.winners.map((w) => (
+                            <label key={w.id} className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={w.fulfilled}
+                                onChange={(e) => void toggleFulfilled(w.id, e.target.checked)}
+                                className="h-4 w-4 rounded border-ink-300 text-brand-700 focus:ring-brand-300"
+                              />
+                              <span className="text-[13px] font-semibold text-ink-700">
+                                {w.rank}등 · {w.name}
+                                {w.prize ? <span className="ml-1.5 text-ink-400">{w.prize}</span> : null}
+                              </span>
+                              {w.fulfilled ? <Badge tone="success">전달 완료</Badge> : null}
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 text-[12px] text-ink-400">당첨자 기록이 없는 진행입니다.</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-[11.5px] leading-relaxed text-ink-400">
+                  게임을 삭제해도 이 기록은 남습니다. 당첨자와 보상을 나중에 확인할 수 있어야 하기 때문입니다.
+                  최근 20건까지 보여 줍니다.
+                </p>
+                </>
+              )}
+            </Card>
+          </section>
+        </details>
+      )}
 
       <ConfirmDialog
         phase={overlayOffPhase}

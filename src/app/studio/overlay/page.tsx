@@ -1,5 +1,5 @@
-import { ChevronDown, ExternalLink } from '@/components/brand/icons';
-import { Badge, Card, CardTitle, DataRow, Field, Input, LinkButton, Notice, SectionTitle, Textarea } from '@/components/ui';
+import { ChevronDown } from '@/components/brand/icons';
+import { Badge, Card, CardTitle, DataRow, Field, Input, Notice, SectionTitle, Textarea } from '@/components/ui';
 import { headers } from 'next/headers';
 import { PageHeader } from '@/components/layout/console-shell';
 import { OriginWarning } from '@/components/studio/origin-warning';
@@ -7,6 +7,7 @@ import { ActionForm } from '@/components/studio/action-form';
 import { CopyField } from '@/components/studio/copy';
 import { OverlayTiersEditor } from '@/components/studio/overlay-tiers-editor';
 import { OverlayQuickSettings } from '@/components/studio/overlay-quick-settings';
+import { BroadcastTools } from '@/components/studio/overlay-workspace';
 import { BroadcastPreview } from '@/components/studio/broadcast-preview';
 import { OverlayTestHistory, type OverlayTestHistoryRow } from '@/components/studio/overlay-test-history';
 import { OverlayTabs } from '@/components/studio/overlay-tabs';
@@ -27,6 +28,7 @@ import { getOverlayLadder } from '@/server/services/overlay-ladder';
 import { OVERLAY_LEVEL_LABEL, tierModeOf, type OverlayLevel } from '@/lib/overlay-ladder';
 import { OverlayPlayModeCard } from '@/components/studio/overlay-play-mode';
 import { countOverlayConnections, MAX_OVERLAY_CONNECTIONS } from '@/server/services/overlay-connections';
+import { effectLevelOfRank } from '@/lib/overlay-effect-level';
 import { clampOverlayLayout } from '@/lib/overlay-layout';
 
 export const dynamic = 'force-dynamic';
@@ -172,6 +174,15 @@ export default async function StudioOverlayPage({ searchParams }: { searchParams
   const publicBase = await getPublicBaseUrl();
   const urlBase = `${publicBase}/overlay/${creatorId}?token=`;
   const gameUrlBase = `${publicBase}/overlay/${creatorId}/game?token=`;
+  const mode = tierModeOf(playProfile?.overlayTierMode);
+  const previewLevels = mode === 'CUSTOM'
+    ? tierInputs.map((tier, i) => ({ minAmount: tier.minAmount, level: tier.intensity ?? effectLevelOfRank(i + 1) }))
+    : mode === 'AUTO' ? ladder.levels.map((tier, i) => ({ minAmount: tier.minAmount, level: i + 1 })) : [];
+  const gameLayout = clampOverlayLayout({
+    offsetX: setting?.gameOffsetX,
+    offsetY: setting?.gameOffsetY,
+    scalePct: setting?.gameScalePct,
+  });
 
   return (
     <>
@@ -183,14 +194,176 @@ export default async function StudioOverlayPage({ searchParams }: { searchParams
       */}
       <OriginWarning serverHost={serverHost} />
 
-      <div className="space-y-6">
-        {/*
-          ── 1. 방송 준비 ────────────────────────────────────
-          연결 주소 발급·등록은 보통 처음 한 번이다. 매 방송 쓰는 것은 아래 [방송 화면]과
-          [테스트]·[게임 진행]이므로, 준비가 끝나면 접어 두고 한 줄 요약만 남긴다.
-        */}
+      <div className="space-y-5">
+        <OverlayTabs active={tab} />
+        {tab === 'game' ? (
+          <GameStudio creatorId={creatorId} layout={gameLayout} />
+        ) : (
+          <>
+            <OverlayQuickSettings
+              creatorId={creatorId}
+              configured={Boolean(setting)}
+              layout={clampOverlayLayout(setting)}
+              lightEffects={playProfile?.overlayLightEffects ?? false}
+              mode={mode}
+              levels={previewLevels}
+              setting={{
+                enabled: setting?.enabled ?? true,
+                showAmount: setting?.showAmount ?? true,
+                showMessage: setting?.showMessage ?? true,
+                anonymize: setting?.anonymize ?? false,
+                maxMessageLen: setting?.maxMessageLen ?? 80,
+                durationMs: setting?.durationMs ?? 7000,
+                position: setting?.position ?? 'BOTTOM_CENTER',
+                theme: setting?.theme ?? 'TORNADO',
+                stickerSet: setting?.stickerSet ?? 'DONAIDO_CHEER',
+                textAnim: setting?.textAnim ?? 'AUTO',
+                soundEnabled: setting?.soundEnabled ?? true,
+                soundVolume: setting?.soundVolume ?? 80,
+              }}
+              tts={
+                ttsSetting
+                  ? {
+                      enabled: ttsSetting.enabled,
+                      voice: ttsSetting.voice,
+                      speed: ttsSetting.speed,
+                      provider: ttsSetting.provider,
+                      // 인증 정보 원문은 어떤 경로로도 화면에 내려보내지 않는다.
+                      naverClientIdMasked: ttsSetting.naverClientIdMasked,
+                      hasNaverKey: Boolean(ttsSetting.naverClientIdEnc),
+                    }
+                  : null
+              }
+            />
+            <details className="rounded-2xl border border-ink-100 bg-white p-4">
+              <summary className="cursor-pointer font-bold">금액별 후원 연출 설정</summary>
+              <div className="mt-4 space-y-4">
+                {/* ── 4-2. 금액별 연출 방식 (2026-11-12) ───────────────── */}
+                <section>
+                  <SectionTitle
+                    title="금액별 연출"
+                    description="후원 금액이 클수록 더 화려한 연출이 나옵니다. 자동으로 맡기거나 직접 정할 수 있습니다."
+                  />
+                  <OverlayPlayModeCard
+                    mode={mode}
+                    comboBoost={playProfile?.overlayComboBoost ?? true}
+                    lightEffects={playProfile?.overlayLightEffects ?? false}
+                    ladder={ladder}
+                    tierCount={tiers.length}
+                  />
+                </section>
+
+                {/* ── 5. 고급 설정 (금액 구간별 효과) ─────────────────── */}
+                <section>
+                  <details className="group rounded-2xl border border-ink-100 bg-white">
+                    <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+                      <span>
+                        <span className="block text-[14px] font-bold text-ink-900">고급 설정 — 금액 구간별 효과</span>
+                        <span className="block text-[12px] text-ink-400">
+                          금액별 연출을 [직접 설정]으로 쓸 때 적용됩니다. 금액대별 효과 · 연출 단계 · 배너 · TTS 를 정합니다.
+                        </span>
+                      </span>
+                      <ChevronDown size={18} strokeWidth={1.7} className="text-ink-400 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="border-t border-ink-100 px-4 py-4">
+                      <p className="mb-3 text-[12.5px] leading-relaxed text-ink-500">
+                        후원 금액에 따라 스티커 효과, 배너, TTS 를 다르게 재생합니다. 설정을 바꾼 뒤에는 [구간 저장]을 눌러야
+                        미리보기와 실제 방송에 반영됩니다.
+                      </p>
+                      <OverlayTiersEditor creatorId={creatorId} initialTiers={tierInputs} suggested={suggestedTiers} />
+                    </div>
+                  </details>
+                </section>
+
+              </div>
+            </details>
+          </>
+        )}
+        <BroadcastTools key={tab}>
+          <div id="broadcast-preview" className="scroll-mt-32">
+              <BroadcastPreview
+                creatorId={creatorId}
+                overlayEnabled={setting?.enabled ?? false}
+                donationLayout={clampOverlayLayout(setting)}
+                gameLayout={gameLayout}
+              />
+          </div>
+          {tab === 'donation' && (
+            <>
+              {/* ── 6. 테스트 ───────────────────────────────────────── */}
+              <section>
+                <SectionTitle title="방송용 테스트 후원" description="설정한 화면을 실제 방송 전에 확인해 보세요." />
+                <Card>
+                  <div className="mb-3 space-y-2.5">
+                    <Notice tone="brand" title="테스트 후원은 결제·정산에 반영되지 않습니다">
+                      다만 <strong>방송용 브라우저 소스가 연결돼 있으면 실제 방송 화면에도 그대로 표시됩니다.</strong>{' '}
+                      시청자에게 보이지 않게 확인하려면 방송을 시작하기 전이나 오버레이 소스를 잠시 숨긴 상태에서 눌러 주세요.
+                      {liveConnections > 0 ? (
+                        <span className="mt-1 block font-bold text-danger-600">
+                          지금 방송용 소스 {liveConnections}개가 연결돼 있습니다. 방송 중이라면 시청자에게도 보입니다.
+                        </span>
+                      ) : null}
+                    </Notice>
+                    {setting && !setting.enabled ? (
+                      <Notice tone="warning" title="후원 알림이 방송 화면에 보이지 않는 상태입니다">
+                        이 방송 확인 창에는 재생되지만, OBS·PRISM 에는 아무것도 표시되지 않습니다. [후원 상세 설정]에서
+                        [방송 화면에 보이기]를 켜 주세요.
+                      </Notice>
+                    ) : null}
+                  </div>
+
+                  {setting ? null : (
+                    <div className="mb-4">
+                      <Notice tone="warning" title="연결 주소를 먼저 발급해 주세요">
+                        아래 [방송 준비]에서 연결 주소를 발급하면, 방송 확인 창에서 실제 방송에 표시되는 모습을 그대로
+                        확인할 수 있습니다.
+                      </Notice>
+                    </div>
+                  )}
+
+                  {/*
+                    확인창을 두지 않는다. 테스트 후원은 되돌릴 필요가 없는 동작인데,
+                    완료 알림창이 화면 전체를 덮는 동안 7초짜리 효과가 그대로 지나가 버려
+                    "눌러도 아무것도 안 나온다" 가 된다. 결과는 위 미리보기에서 바로 보이고,
+                    실패하면 폼 아래에 문구가 뜬다.
+                  */}
+                  <ActionForm
+                    action={testOverlayAction}
+                    submitLabel="방송에 테스트 후원 보내기"
+                    pendingLabel="보내는 중"
+                    variant="secondary"
+                    scrollToId="broadcast-preview"
+                  >
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <Field label="표시명" hint="20자 이내">
+                        <Input name="donorName" defaultValue="테스트 후원자" maxLength={20} />
+                      </Field>
+                      <Field label="금액 (원)" hint="100원 ~ 1,000,000원">
+                        <Input name="amount" inputMode="numeric" defaultValue="3000" className="tabular-nums" />
+                      </Field>
+                    </div>
+                    <Field label="메시지">
+                      <Textarea name="message" rows={2} maxLength={200} defaultValue="오늘 방송 재미있어요" />
+                    </Field>
+                  </ActionForm>
+                </Card>
+              </section>
+
+              {/* ── 7. 테스트 전송 내역 ─────────────────────────────── */}
+              <section>
+                <SectionTitle
+                  title="테스트 전송 내역"
+                  description={`최근 테스트 전송 ${TEST_HISTORY_SIZE}건입니다. 후원 내역·매출·정산과는 완전히 분리된 기록입니다.`}
+                />
+                <Card>
+                  <OverlayTestHistory rows={testHistory} />
+                </Card>
+              </section>
+            </>
+          )}
+        </BroadcastTools>
         <section>
-          <details className="group rounded-2xl border border-ink-100 bg-white" open={!setting}>
+          <details className="group rounded-2xl border border-ink-100 bg-white">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="block text-[14px] font-bold text-ink-900">
@@ -297,20 +470,11 @@ export default async function StudioOverlayPage({ searchParams }: { searchParams
                   배치할 수 있고 게임만 잠시 숨기는 것도 됩니다.
                 </p>
                 <p className="text-[12px] leading-relaxed text-ink-400">
-                  OBS · PRISM 에서 브라우저 소스를 열어 두면 위 [현재 연결] 수치가 올라갑니다. 아래 미리보기 창은
+                  OBS · PRISM 에서 브라우저 소스를 열어 두면 위 [현재 연결] 수치가 올라갑니다. 스튜디오 미리보기 창은
                   이 수치에 포함되지 않습니다. 방송용 브라우저 소스는 최대 {MAX_OVERLAY_CONNECTIONS}개까지 동시에
                   열 수 있고, 넘으면 가장 오래된 방송용 연결부터 자동으로 정리됩니다. 방송 중 연결이 끊겼다가 다시
                   붙으면 끊긴 사이의 후원 알림(최근 5분 이내)을 자동으로 다시 받아 재생합니다.
                 </p>
-                <LinkButton
-                  href={`/overlay/${creatorId}?preview=1&debug=1`}
-                  target="_blank"
-                  variant="secondary"
-                  size="sm"
-                >
-                  <ExternalLink size={15} strokeWidth={1.7} />
-                  새 탭에서 미리보기
-                </LinkButton>
               </div>
             </Card>
 
@@ -374,221 +538,6 @@ export default async function StudioOverlayPage({ searchParams }: { searchParams
             </div>
           </details>
         </section>
-
-        {/*
-          ── 2·3. 방송 화면 + 조작 ────────────────────────────
-          넓은 화면(1280px↑)에서는 **왼쪽 = 방송 화면(화면에 고정), 오른쪽 = 탭·조작**으로 나눈다.
-          세로로 한 줄이면 조작하려고 내리는 순간 방송 화면이 위로 사라지고, 화면을 보려고
-          올리면 조작이 아래로 사라진다. [참여 마감] → 화면 확인 → [발표] 는 눈과 손이 동시에
-          필요한 동작이라 그 사이에 스크롤이 끼면 안 된다.
-          좁은 화면에서는 위아래로 쌓되, 방송 화면이 시야에서 벗어나면 작은 창으로 따라다닌다
-          (BroadcastPreview 안에서 처리).
-        */}
-        <div className="gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,600px)] xl:items-start">
-          <section
-            id="broadcast-preview"
-            className="mb-6 scroll-mt-20 xl:sticky xl:top-[calc(var(--console-header-h)+0.75rem)] xl:mb-0 xl:max-h-[calc(100dvh-var(--console-header-h)-1.5rem)] xl:overflow-y-auto xl:pb-2"
-          >
-            <SectionTitle
-              title="방송 화면"
-              description="후원 알림과 게임이 실제로 겹쳐 보이는 모습입니다. [테스트 후원 보내기]나 게임 [방송에 시작]을 누르면 이 화면에서 바로 재생됩니다. [배치 조정]으로 위치와 크기도 여기서 바로 잡을 수 있습니다."
-            />
-            <Card>
-              <BroadcastPreview
-                creatorId={creatorId}
-                overlayEnabled={setting?.enabled ?? false}
-                donationLayout={clampOverlayLayout(setting)}
-                gameLayout={clampOverlayLayout({
-                  offsetX: setting?.gameOffsetX,
-                  offsetY: setting?.gameOffsetY,
-                  scalePct: setting?.gameScalePct,
-                })}
-              />
-              {!setting ? (
-                <div className="mt-3">
-                  <Notice tone="neutral">미리보기는 바로 사용할 수 있습니다. 방송 프로그램에 연결하려면 위에서 연결 주소를 먼저 발급해 주세요.</Notice>
-                </div>
-              ) : null}
-            </Card>
-          </section>
-
-          {/*
-            오른쪽 열을 **행 높이만큼 늘린다**(self-stretch).
-
-            늘리지 않으면 이 열의 높이가 내용 높이와 같아서, 게임 탭처럼 내용이 짧을 때
-            카드가 탭 바 바로 아래에 붙고 그 아래로는 빈 공간만 길게 남았다.
-            늘려 두면 아래 `xl:my-auto` 가 남는 공간을 위아래로 반씩 나눠 가운데로 모은다.
-            (자동 여백은 **남는 공간이 있을 때만** 붙으므로, 후원 탭처럼 내용이 길면
-             아무 일도 일어나지 않는다 — 잘리거나 밀려나지 않는다)
-            왼쪽 미리보기 열은 sticky 라서 items-start 를 그대로 둔다.
-          */}
-          <div className="min-w-0 xl:flex xl:flex-col xl:self-stretch">
-        {/*
-          ── 탭 ─────────────────────────────────────────────
-          탭 바는 화면에 붙으므로 space-y 바깥에 둔다. 사이 간격을 space-y 로 주면 그 틈으로
-          스크롤되는 내용이 비쳐 보인다. 간격은 탭 바 자신의 아래 여백(pb-4)으로 만든다.
-        */}
-        <OverlayTabs active={tab} />
-
-        {/* 내용이 짧으면 가운데로, 길면 그대로 위에서부터. */}
-        <div className="space-y-6 xl:my-auto">
-        {tab === 'game' ? (
-          <GameStudio creatorId={creatorId} />
-        ) : (
-          <>
-        {/* ── 4. 알림 꾸미기 (효과 · 테마 · TTS) ───────────────── */}
-        <section>
-          {setting ? (
-            <OverlayQuickSettings
-              setting={{
-                enabled: setting.enabled,
-                showAmount: setting.showAmount,
-                showMessage: setting.showMessage,
-                anonymize: setting.anonymize,
-                maxMessageLen: setting.maxMessageLen,
-                durationMs: setting.durationMs,
-                position: setting.position,
-                theme: setting.theme,
-                stickerSet: setting.stickerSet,
-                textAnim: setting.textAnim,
-                soundEnabled: setting.soundEnabled,
-                soundVolume: setting.soundVolume,
-              }}
-              tts={
-                ttsSetting
-                  ? {
-                      enabled: ttsSetting.enabled,
-                      voice: ttsSetting.voice,
-                      speed: ttsSetting.speed,
-                      provider: ttsSetting.provider,
-                      // 인증 정보 원문은 어떤 경로로도 화면에 내려보내지 않는다.
-                      naverClientIdMasked: ttsSetting.naverClientIdMasked,
-                      hasNaverKey: Boolean(ttsSetting.naverClientIdEnc),
-                    }
-                  : null
-              }
-            />
-          ) : (
-            <>
-              <SectionTitle title="알림 꾸미기" description="효과 · 테마 · TTS 를 설정합니다." />
-              <Notice tone="warning">
-                오버레이 설정이 아직 없습니다. 위 [방송 준비]에서 연결 주소를 먼저 발급해 주세요.
-              </Notice>
-            </>
-          )}
-        </section>
-
-        {/* ── 4-2. 금액별 연출 방식 (2026-11-12) ───────────────── */}
-        <section>
-          <SectionTitle
-            title="금액별 연출"
-            description="후원 금액이 클수록 더 화려한 연출이 나옵니다. 자동으로 맡기거나 직접 정할 수 있습니다."
-          />
-          <OverlayPlayModeCard
-            mode={tierModeOf(playProfile?.overlayTierMode)}
-            comboBoost={playProfile?.overlayComboBoost ?? true}
-            lightEffects={playProfile?.overlayLightEffects ?? false}
-            ladder={ladder}
-            tierCount={tiers.length}
-          />
-        </section>
-
-        {/* ── 5. 고급 설정 (금액 구간별 효과) ─────────────────── */}
-        <section>
-          <details className="group rounded-2xl border border-ink-100 bg-white">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-              <span>
-                <span className="block text-[14px] font-bold text-ink-900">고급 설정 — 금액 구간별 효과</span>
-                <span className="block text-[12px] text-ink-400">
-                  금액별 연출을 [직접 설정]으로 쓸 때 적용됩니다. 금액대별 효과 · 연출 단계 · 배너 · TTS 를 정합니다.
-                </span>
-              </span>
-              <ChevronDown size={18} strokeWidth={1.7} className="text-ink-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-ink-100 px-4 py-4">
-              <p className="mb-3 text-[12.5px] leading-relaxed text-ink-500">
-                후원 금액에 따라 스티커 효과, 배너, TTS 를 다르게 재생합니다. 설정을 바꾼 뒤에는 [구간 저장]을 눌러야
-                미리보기와 실제 방송에 반영됩니다.
-              </p>
-              <OverlayTiersEditor creatorId={creatorId} initialTiers={tierInputs} suggested={suggestedTiers} />
-            </div>
-          </details>
-        </section>
-
-        {/* ── 6. 테스트 ───────────────────────────────────────── */}
-        <section>
-          <SectionTitle title="테스트 후원 실행" description="설정한 화면을 실제 방송 전에 확인해 보세요." />
-          <Card>
-            <div className="mb-3 space-y-2.5">
-              <Notice tone="brand" title="테스트 후원은 결제·정산에 반영되지 않습니다">
-                다만 <strong>방송용 브라우저 소스가 연결돼 있으면 실제 방송 화면에도 그대로 표시됩니다.</strong>{' '}
-                시청자에게 보이지 않게 확인하려면 방송을 시작하기 전이나 오버레이 소스를 잠시 숨긴 상태에서 눌러 주세요.
-                {liveConnections > 0 ? (
-                  <span className="mt-1 block font-bold text-danger-600">
-                    지금 방송용 소스 {liveConnections}개가 연결돼 있습니다. 방송 중이라면 시청자에게도 보입니다.
-                  </span>
-                ) : null}
-              </Notice>
-              {setting && !setting.enabled ? (
-                <Notice tone="warning" title="후원 알림이 방송 화면에 보이지 않는 상태입니다">
-                  위 [방송 화면] 미리보기에는 재생되지만, OBS·PRISM 에는 아무것도 표시되지 않습니다. [알림 꾸미기]에서
-                  [방송 화면에 보이기]를 켜 주세요.
-                </Notice>
-              ) : null}
-            </div>
-
-            {setting ? null : (
-              <div className="mb-4">
-                <Notice tone="warning" title="연결 주소를 먼저 발급해 주세요">
-                  위 [방송 준비]에서 연결 주소를 발급하면, 화면 위쪽 [방송 화면]에서 실제 방송에 표시되는 모습을 그대로
-                  확인할 수 있습니다.
-                </Notice>
-              </div>
-            )}
-
-            {/*
-              확인창을 두지 않는다. 테스트 후원은 되돌릴 필요가 없는 동작인데,
-              완료 알림창이 화면 전체를 덮는 동안 7초짜리 효과가 그대로 지나가 버려
-              "눌러도 아무것도 안 나온다" 가 된다. 결과는 위 미리보기에서 바로 보이고,
-              실패하면 폼 아래에 문구가 뜬다.
-            */}
-            <ActionForm
-              action={testOverlayAction}
-              submitLabel="테스트 후원 보내기"
-              pendingLabel="보내는 중"
-              variant="secondary"
-              scrollToId="broadcast-preview"
-            >
-              <div className="grid gap-3 md:grid-cols-2">
-                <Field label="표시명" hint="20자 이내">
-                  <Input name="donorName" defaultValue="테스트 후원자" maxLength={20} />
-                </Field>
-                <Field label="금액 (원)" hint="100원 ~ 1,000,000원">
-                  <Input name="amount" inputMode="numeric" defaultValue="3000" className="tabular-nums" />
-                </Field>
-              </div>
-              <Field label="메시지">
-                <Textarea name="message" rows={2} maxLength={200} defaultValue="오늘 방송 재미있어요" />
-              </Field>
-            </ActionForm>
-          </Card>
-        </section>
-
-        {/* ── 7. 테스트 전송 내역 ─────────────────────────────── */}
-        <section>
-          <SectionTitle
-            title="테스트 전송 내역"
-            description={`최근 테스트 전송 ${TEST_HISTORY_SIZE}건입니다. 후원 내역·매출·정산과는 완전히 분리된 기록입니다.`}
-          />
-          <Card>
-            <OverlayTestHistory rows={testHistory} />
-          </Card>
-        </section>
-          </>
-        )}
-        </div>
-          </div>
-        </div>
       </div>
     </>
   );

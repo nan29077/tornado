@@ -511,7 +511,8 @@ export async function updateOverlaySettingAction(
       return { ok: false, message: '오버레이 설정이 없습니다. 먼저 브라우저 소스 URL을 발급해 주세요.' };
     }
 
-    await prisma.overlaySetting.update({
+    // Prisma 쿼리는 await 전에는 실행되지 않는다. 음성 입력까지 검증한 뒤 함께 저장한다.
+    const saveOverlay = prisma.overlaySetting.update({
       where: { creatorId },
       data: {
         enabled: checked(formData, 'enabled'),
@@ -577,7 +578,7 @@ export async function updateOverlaySettingAction(
         : {};
 
       const ttsEnabled = checked(formData, 'ttsEnabled');
-      await prisma.ttsSetting.upsert({
+      const saveTts = prisma.ttsSetting.upsert({
         where: { creatorId },
         // 간편 설정에는 최소 금액 항목이 없다. 새로 만들 때 0 으로 두어야
         // 화면의 [읽어주기] 스위치와 실제 동작이 어긋나지 않는다.
@@ -600,6 +601,9 @@ export async function updateOverlaySettingAction(
           ...credential,
         },
       });
+      await prisma.$transaction([saveOverlay, saveTts]);
+    } else {
+      await saveOverlay;
     }
 
     revalidatePath('/studio/overlay');

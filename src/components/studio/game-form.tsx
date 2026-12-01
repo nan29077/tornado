@@ -85,6 +85,7 @@ export function GameForm({
   onCancel,
   busy,
   mode,
+  fixedType = false,
 }: {
   value: GameFormValue;
   onChange: (v: GameFormValue) => void;
@@ -92,6 +93,7 @@ export function GameForm({
   onCancel: () => void;
   busy: boolean;
   mode: 'create' | 'edit';
+  fixedType?: boolean;
 }) {
   const meta = GAME_TYPE_META[value.type];
   // 후원 자동 참여는 이름만으로 참여하는 게임에서만 성립한다.
@@ -144,7 +146,7 @@ export function GameForm({
             </p>
             <p className="mt-0.5 text-[12px] text-ink-400">
               {mode === 'create'
-                ? '종류를 고르면 필요한 칸만 나타납니다. 닫으려면 오른쪽 X 또는 Esc.'
+                ? '입력한 내용은 저장한 뒤 내 게임에서 다시 사용할 수 있습니다.'
                 : '바꾼 내용은 [저장]을 눌러야 반영됩니다. 닫으려면 오른쪽 X 또는 Esc.'}
             </p>
           </div>
@@ -152,14 +154,14 @@ export function GameForm({
             type="button"
             onClick={requestClose}
             disabled={busy}
-            aria-label="새 게임 만들기 닫기"
+            aria-label="게임 설정 닫기"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink-200 text-ink-400 transition-colors hover:bg-ink-50 hover:text-ink-700 disabled:opacity-40"
           >
             <X size={18} strokeWidth={1.7} />
           </button>
         </div>
 
-        {mode === 'create' ? (
+        {mode === 'create' && !fixedType ? (
           <div>
             <p className="mb-2 text-[13px] font-semibold text-ink-700">게임 종류</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

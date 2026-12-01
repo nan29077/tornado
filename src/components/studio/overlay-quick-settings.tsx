@@ -1,6 +1,10 @@
 'use client';
 
 import * as React from 'react';
+import { OverlayClient } from '@/components/overlay/overlay-client';
+import { OverlayWorkspace } from './overlay-workspace';
+import type { OverlayTierMode } from '@/lib/overlay-ladder';
+import type { OverlayLayout } from '@/lib/overlay-layout';
 import Image from 'next/image';
 import { AudioLines, Ban, ChevronDown, Coins, Globe, Heart, KeyRound, PartyPopper, Play, Server, Shapes, Sparkles, Star, Volume2 } from '@/components/brand/icons';
 import { Button, Checkbox, Field, Input, Notice, SectionTitle, Select, cx } from '@/components/ui';
@@ -144,10 +148,29 @@ function clampSpeed(v: number) {
 export function OverlayQuickSettings({
   setting,
   tts,
+  creatorId,
+  layout,
+  configured,
+  lightEffects,
+  levels,
+  mode,
 }: {
+  creatorId: string;
+  layout: OverlayLayout;
+  configured: boolean;
+  lightEffects: boolean;
+  mode: OverlayTierMode;
+  levels: { minAmount: number; level: number }[];
   setting: OverlaySettingInput;
   tts: TtsSettingInput | null;
 }) {
+  const [position, setPosition] = React.useState(setting.position);
+  const [showAmount, setShowAmount] = React.useState(setting.showAmount);
+  const [showMessage, setShowMessage] = React.useState(setting.showMessage);
+  const [anonymize, setAnonymize] = React.useState(setting.anonymize);
+  const [amount, setAmount] = React.useState(3000);
+  const [replay, setReplay] = React.useState(0);
+  const [allEffects, setAllEffects] = React.useState(false);
   const [effect, setEffect] = React.useState(setting.stickerSet || 'DEFAULT');
   const [theme, setTheme] = React.useState(setting.theme || 'TORNADO');
   const [textAnim, setTextAnim] = React.useState<OverlayTextAnim>(textAnimOf(setting.textAnim));
@@ -213,514 +236,543 @@ export function OverlayQuickSettings({
     }
   };
 
+  const featured = EFFECTS.filter(option => option.image).slice(0, 6);
+  const selected = EFFECTS.find(option => option.value === effect);
+  const visibleEffects = allEffects ? EFFECTS : selected && !featured.includes(selected) ? [selected, ...featured] : featured;
+  const level = levels.reduce((value, tier) => amount >= tier.minAmount ? tier.level : value, 1);
   return (
-    <form ref={formRef} action={formAction} onSubmit={confirm.onSubmit} className="space-y-5">
-      {/* 서버 액션이 TTS 값을 함께 저장하도록 표시한다 */}
-      <input type="hidden" name="withTts" value="1" />
-      <input type="hidden" name="stickerSet" value={effect} />
-      <input type="hidden" name="theme" value={theme} />
-      <input type="hidden" name="textAnim" value={textAnim} />
-      <input
-        type="hidden"
-        name="ttsVoice"
-        value={ttsProvider === 'naver' ? clovaSpeaker : autoSelected ? '' : ttsVoice}
-      />
-      <input type="hidden" name="ttsProvider" value={ttsProvider} />
-      <input type="hidden" name="soundVolume" value={soundVolume} />
-      {ttsOn ? <input type="hidden" name="ttsEnabled" value="on" /> : null}
-      {soundOn ? <input type="hidden" name="soundEnabled" value="on" /> : null}
-
-      {/* ── 효과 선택 ─────────────────────────────────────────── */}
+    <OverlayWorkspace title="후원 미리보기" preview={
+      <OverlayClient key={replay} creatorId={creatorId} token="" muted layout={layout} theme={theme} textAnim={textAnim}
+        position={position} sample={{
+          eventId: String(replay), creatorId, donationId: null, donorName: anonymize ? '익명의 후원자' : '하늘',
+          amount: showAmount ? String(amount) : '', message: showMessage ? '오늘도 응원합니다!' : '',
+          sticker: effect, effectLevel: level, lightEffects, tts: null, durationMs: setting.durationMs,
+          occurredAt: '', isTest: false,
+        }} />
+    }>
       <section>
-        <SectionTitle
-          title="효과 선택"
-          description="기본 파티클 또는 도네이도 캐릭터 스티커를 고르세요. 모든 후원에 적용됩니다."
-        />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {EFFECTS.map((o) => {
-            const active = effect === o.value;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                onClick={() => setEffect(o.value)}
-                aria-pressed={active}
-                className={cx(
-                  'relative flex min-h-[154px] flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border px-3 py-4 text-center transition-all',
-                  active
-                    ? 'border-brand-400 bg-brand-50 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
-                    : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50',
-                )}
-              >
-                {o.image ? (
-                  <span className="absolute right-2 top-2 rounded-full bg-brand-500 px-2 py-0.5 text-[9px] font-extrabold text-ink-900 shadow-sm">
-                    캐릭터
-                  </span>
-                ) : null}
-                <span
-                  className={cx('grid place-items-center rounded-xl', o.image ? 'h-20 w-20' : 'h-11 w-11', o.tint)}
-                  style={{ background: o.previewBackground }}
-                >
-                  {o.image ? (
-                    <Image
-                      src={o.image}
-                      alt=""
-                      width={96}
-                      height={96}
-                      className={cx('h-[76px] w-[76px] object-contain', active && o.animationClass)}
-                    />
-                  ) : o.Icon ? (
-                    <o.Icon size={20} strokeWidth={1.7} />
-                  ) : null}
-                </span>
-                <span className="text-[13px] font-bold text-ink-900">{o.label}</span>
-                <span className="text-[11px] leading-tight text-ink-400">{o.desc}</span>
-              </button>
-            );
-          })}
+        <SectionTitle title="미리볼 후원 금액" />
+        <div className="flex flex-wrap gap-2">
+          {[1000, 3000, 10000, 50000, 100000].map(value => (
+            <button key={value} type="button" aria-pressed={value === amount}
+              className={cx('min-h-11 rounded-xl border px-3 text-sm font-bold', value === amount ? 'border-brand-400 bg-brand-50' : 'border-ink-100 bg-white')}
+              onClick={() => { setAmount(value); setReplay(n => n + 1); }}>
+              {value.toLocaleString('ko-KR')}원
+            </button>
+          ))}
         </div>
-        <p className="mt-2 text-[12px] text-ink-400">
-          금액대별로 다른 효과를 쓰고 싶다면 아래 [고급 설정]의 금액 구간에서 정할 수 있습니다. 구간이 있으면 구간
-          설정이 우선합니다.
-        </p>
       </section>
-
-      {/* ── 효과음 ───────────────────────────────────────────── */}
-      <section>
-        <SectionTitle
-          title="효과음"
-          description="효과가 재생될 때 함께 나오는 소리입니다. 효과 종류에 맞는 소리가 자동으로 재생됩니다."
+      <form ref={formRef} action={formAction} onSubmit={confirm.onSubmit} className="space-y-5">
+        {/* 서버 액션이 TTS 값을 함께 저장하도록 표시한다 */}
+        <input type="hidden" name="withTts" value="1" />
+        <input type="hidden" name="stickerSet" value={effect} />
+        <input type="hidden" name="theme" value={theme} />
+        <input type="hidden" name="textAnim" value={textAnim} />
+        <input
+          type="hidden"
+          name="ttsVoice"
+          value={ttsProvider === 'naver' ? clovaSpeaker : ttsVoice}
         />
-        <div className="rounded-2xl border border-ink-100 bg-white p-4">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={soundOn}
-            onClick={() => setSoundOn((v) => !v)}
-            className="flex w-full items-center justify-between gap-3"
-          >
-            <span className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink-50 text-ink-700">
-                <AudioLines size={18} strokeWidth={1.7} />
-              </span>
-              <span className="text-left">
-                <span className="block text-[14px] font-bold text-ink-900">효과음 {soundOn ? '켜짐' : '꺼짐'}</span>
-                <span className="block text-[12px] text-ink-400">
-                  {soundOn ? '후원 알림과 함께 효과음이 재생됩니다.' : '켜면 후원 알림과 함께 효과음이 재생됩니다.'}
-                </span>
-              </span>
-            </span>
-            <span
-              className={cx(
-                'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-                soundOn ? 'bg-brand-400' : 'bg-ink-200',
-              )}
-            >
-              <span
-                className={cx(
-                  'absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all',
-                  soundOn ? 'left-6' : 'left-1',
-                )}
-              />
-            </span>
-          </button>
+        <input type="hidden" name="ttsProvider" value={ttsProvider} />
+        <input type="hidden" name="soundVolume" value={soundVolume} />
+        {ttsOn ? <input type="hidden" name="ttsEnabled" value="on" /> : null}
+        {soundOn ? <input type="hidden" name="soundEnabled" value="on" /> : null}
 
-          {soundOn ? (
-            <div className="mt-4 space-y-3 border-t border-ink-100 pt-4">
-              <Field label={`음량 ${clampVolume(Number(soundVolume))}`}>
-                <div className="flex items-center gap-3">
-                  <span className="text-[12px] text-ink-400">작게</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={soundVolume}
-                    onChange={(e) => setSoundVolume(e.target.value)}
-                    className="h-10 w-full accent-brand-500"
-                    aria-label="효과음 음량"
-                  />
-                  <span className="text-[12px] text-ink-400">크게</span>
-                </div>
-              </Field>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[12px] leading-relaxed text-ink-400">
-                  효과음은 방송 화면(OBS 브라우저 소스)에서 재생됩니다. 소리가 나지 않으면 브라우저 소스의 음소거
-                  설정을 확인해 주세요.
-                </p>
+        {/* ── 효과 선택 ─────────────────────────────────────────── */}
+        <section>
+          <SectionTitle
+            title="캐릭터 · 효과"
+            description="선택하면 내 미리보기에서 재생됩니다. 같은 효과를 누르면 다시 볼 수 있습니다."
+          />
+          <div className="grid grid-cols-3 gap-2">
+            {visibleEffects.map((o) => {
+              const active = effect === o.value;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  onClick={() => { setEffect(o.value); setReplay(n => n + 1); }}
+                  aria-pressed={active}
+                  className={cx(
+                    'relative flex min-h-[82px] flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border px-1.5 py-2 text-center transition-all',
+                    active
+                      ? 'border-brand-400 bg-brand-50 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
+                      : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50',
+                  )}
+                >
+                  <span
+                    className={cx('grid place-items-center rounded-xl', o.image ? 'h-12 w-12' : 'h-11 w-11', o.tint)}
+                    style={{ background: o.previewBackground }}
+                  >
+                    {o.image ? (
+                      <Image
+                        src={o.image}
+                        alt=""
+                        width={96}
+                        height={96}
+                        className={cx('h-12 w-12 object-contain', active && o.animationClass)}
+                      />
+                    ) : o.Icon ? (
+                      <o.Icon size={20} strokeWidth={1.7} />
+                    ) : null}
+                  </span>
+                  <span className="text-[13px] font-bold text-ink-900">{o.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" aria-expanded={allEffects} onClick={() => setAllEffects(v => !v)}
+            className="mt-2 min-h-11 text-sm font-semibold text-brand-700">
+            {allEffects ? '간단히 보기' : '전체 효과 보기'}
+          </button>
+          {mode !== 'OFF' && <p className="text-xs text-ink-500">
+            {mode === 'AUTO' ? '현재 방송에서는 금액별 자동 효과를 사용합니다.' : '현재 방송에서는 직접 설정한 금액 구간의 효과가 우선합니다.'}
+            {' '}이 캐릭터를 모든 후원에 쓰려면 아래 금액별 후원 연출 설정에서 ‘끄기’를 저장하세요.
+          </p>}
+        </section>
+        <details className="rounded-2xl border border-ink-100 bg-white p-4">
+          <summary className="cursor-pointer font-bold">후원 상세 설정</summary>
+          <div className="mt-4 space-y-5">
+            {/* ── 효과음 ───────────────────────────────────────────── */}
+            <section>
+              <SectionTitle
+                title="효과음"
+                description="효과가 재생될 때 함께 나오는 소리입니다. 효과 종류에 맞는 소리가 자동으로 재생됩니다."
+              />
+              <div className="rounded-2xl border border-ink-100 bg-white p-4">
                 <button
                   type="button"
-                  onClick={() => playEffectSound(effect, clampVolume(Number(soundVolume)))}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[12.5px] font-semibold text-ink-700 hover:bg-ink-50"
+                  role="switch"
+                  aria-checked={soundOn}
+                  onClick={() => setSoundOn((v) => !v)}
+                  className="flex w-full items-center justify-between gap-3"
                 >
-                  <Volume2 size={16} strokeWidth={1.7} />
-                  효과음 미리듣기
+                  <span className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink-50 text-ink-700">
+                      <AudioLines size={18} strokeWidth={1.7} />
+                    </span>
+                    <span className="text-left">
+                      <span className="block text-[14px] font-bold text-ink-900">효과음 {soundOn ? '켜짐' : '꺼짐'}</span>
+                      <span className="block text-[12px] text-ink-400">
+                        {soundOn ? '후원 알림과 함께 효과음이 재생됩니다.' : '켜면 후원 알림과 함께 효과음이 재생됩니다.'}
+                      </span>
+                    </span>
+                  </span>
+                  <span
+                    className={cx(
+                      'relative h-7 w-12 shrink-0 rounded-full transition-colors',
+                      soundOn ? 'bg-brand-400' : 'bg-ink-200',
+                    )}
+                  >
+                    <span
+                      className={cx(
+                        'absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all',
+                        soundOn ? 'left-6' : 'left-1',
+                      )}
+                    />
+                  </span>
                 </button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </section>
 
-      {/* ── 테마 ─────────────────────────────────────────────── */}
-      <section>
-        <SectionTitle title="테마" description="알림 배너의 분위기를 고릅니다. 방송 화면 톤에 맞춰 주세요." />
-        <div className="grid gap-2 sm:grid-cols-3">
-          {THEMES.map((t) => {
-            const active = theme === t.value;
-            return (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => setTheme(t.value)}
-                aria-pressed={active}
-                className={cx(
-                  'overflow-hidden rounded-2xl border text-left transition-all',
-                  active
-                    ? 'border-brand-400 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
-                    : 'border-ink-100 hover:border-ink-200',
-                )}
-              >
-                <ThemePreview theme={t.value} />
-                <span className="block px-3.5 py-2.5">
-                  <span className="block text-[13px] font-bold text-ink-900">{t.label}</span>
-                  <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-400">{t.desc}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── 감사 텍스트 애니메이션 ────────────────────────────── */}
-      <section>
-        <SectionTitle
-          title="감사 텍스트 애니메이션"
-          description="후원 문구가 방송 화면에 등장하는 방식입니다. [자동]은 금액 구간이 올라갈수록 강한 효과를 씁니다."
-        />
-
-        {/* 미리보기 — 실제 방송 화면과 같은 어두운 바탕 위에서 재생한다 */}
-        <div className="mb-2.5 overflow-hidden rounded-2xl border border-ink-100 bg-white">
-          <div className="relative grid h-[132px] place-items-center overflow-hidden bg-[#3a3a42] px-4">
-            <TextAnimPreview key={`${textAnim}-${animPlay}`} value={textAnim} theme={theme} />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 px-3.5 py-2.5">
-            <p className="text-[12px] leading-relaxed text-ink-400">
-              {textAnim === 'AUTO'
-                ? '금액 구간 1~4단계에 맞춰 아래에서 위로 → 통통 튀기 → 타이핑 → 진동 순으로 세집니다. 미리보기는 2단계 기준입니다.'
-                : '모든 후원에 이 방식이 적용됩니다.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setAnimPlay((n) => n + 1)}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[12.5px] font-semibold text-ink-700 hover:bg-ink-50"
-            >
-              <Play size={16} strokeWidth={1.7} />
-              미리보기
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {TEXT_ANIM_OPTIONS.map((o) => {
-            const active = textAnim === o.value;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                onClick={() => {
-                  setTextAnim(o.value);
-                  // 고르는 즉시 위 미리보기에서 재생된다.
-                  setAnimPlay((n) => n + 1);
-                }}
-                aria-pressed={active}
-                className={cx(
-                  'rounded-2xl border px-3 py-2.5 text-left transition-all',
-                  active
-                    ? 'border-brand-400 bg-brand-50 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
-                    : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50',
-                )}
-              >
-                <span className="block text-[13px] font-bold text-ink-900">{o.label}</span>
-                <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-400">{o.desc}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── TTS ──────────────────────────────────────────────── */}
-      <section>
-        <SectionTitle title="TTS 읽어주기" description="후원자명과 메시지를 음성으로 읽습니다." />
-        <div className="rounded-2xl border border-ink-100 bg-white p-4">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={ttsOn}
-            onClick={() => setTtsOn((v) => !v)}
-            className="flex w-full items-center justify-between gap-3"
-          >
-            <span className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink-50 text-ink-700">
-                <Volume2 size={18} strokeWidth={1.7} />
-              </span>
-              <span className="text-left">
-                <span className="block text-[14px] font-bold text-ink-900">TTS {ttsOn ? '켜짐' : '꺼짐'}</span>
-                <span className="block text-[12px] text-ink-400">
-                  {ttsOn ? '후원 알림을 음성으로 읽어 줍니다.' : '켜면 후원 알림을 음성으로 읽어 줍니다.'}
-                </span>
-              </span>
-            </span>
-            <span
-              className={cx(
-                'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-                ttsOn ? 'bg-brand-400' : 'bg-ink-200',
-              )}
-            >
-              <span
-                className={cx(
-                  'absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all',
-                  ttsOn ? 'left-6' : 'left-1',
-                )}
-              />
-            </span>
-          </button>
-
-          {ttsOn ? (
-            <div className="mt-4 space-y-4 border-t border-ink-100 pt-4">
-              <div>
-                <p className="mb-1.5 text-[13px] font-semibold text-ink-700">TTS 제공사</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {TTS_PROVIDERS.map((o) => {
-                    const active = ttsProvider === o.value;
-                    return (
+                {soundOn ? (
+                  <div className="mt-4 space-y-3 border-t border-ink-100 pt-4">
+                    <Field label={`음량 ${clampVolume(Number(soundVolume))}`}>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[12px] text-ink-400">작게</span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={soundVolume}
+                          onChange={(e) => setSoundVolume(e.target.value)}
+                          className="h-10 w-full accent-brand-500"
+                          aria-label="효과음 음량"
+                        />
+                        <span className="text-[12px] text-ink-400">크게</span>
+                      </div>
+                    </Field>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[12px] leading-relaxed text-ink-400">
+                        효과음은 방송 화면(OBS 브라우저 소스)에서 재생됩니다. 소리가 나지 않으면 브라우저 소스의 음소거
+                        설정을 확인해 주세요.
+                      </p>
                       <button
-                        key={o.value}
                         type="button"
-                        onClick={() => setTtsProvider(o.value)}
-                        aria-pressed={active}
-                        className={cx(
-                          'flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all',
-                          active
-                            ? 'border-brand-400 bg-brand-50 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
-                            : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50',
-                        )}
+                        onClick={() => playEffectSound(effect, clampVolume(Number(soundVolume)))}
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[12.5px] font-semibold text-ink-700 hover:bg-ink-50"
                       >
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-ink-700">
-                          <o.Icon size={18} strokeWidth={1.7} />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-[13px] font-bold text-ink-900">{o.label}</span>
-                          <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-400">{o.desc}</span>
-                        </span>
+                        <Volume2 size={16} strokeWidth={1.7} />
+                        효과음 미리듣기
                       </button>
-                    );
-                  })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+
+            {/* ── 테마 ─────────────────────────────────────────────── */}
+            <section>
+              <SectionTitle title="테마" description="알림 배너의 분위기를 고릅니다. 방송 화면 톤에 맞춰 주세요." />
+              <div className="grid gap-2 sm:grid-cols-3">
+                {THEMES.map((t) => {
+                  const active = theme === t.value;
+                  return (
+                    <button
+                      key={t.value}
+                      type="button"
+                      onClick={() => setTheme(t.value)}
+                      aria-pressed={active}
+                      className={cx(
+                        'overflow-hidden rounded-2xl border text-left transition-all',
+                        active
+                          ? 'border-brand-400 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
+                          : 'border-ink-100 hover:border-ink-200',
+                      )}
+                    >
+                      <ThemePreview theme={t.value} />
+                      <span className="block px-3.5 py-2.5">
+                        <span className="block text-[13px] font-bold text-ink-900">{t.label}</span>
+                        <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-400">{t.desc}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* ── 감사 텍스트 애니메이션 ────────────────────────────── */}
+            <section>
+              <SectionTitle
+                title="감사 텍스트 애니메이션"
+                description="후원 문구가 방송 화면에 등장하는 방식입니다. [자동]은 금액 구간이 올라갈수록 강한 효과를 씁니다."
+              />
+
+              {/* 미리보기 — 실제 방송 화면과 같은 어두운 바탕 위에서 재생한다 */}
+              <div className="mb-2.5 overflow-hidden rounded-2xl border border-ink-100 bg-white">
+                <div className="relative grid h-[132px] place-items-center overflow-hidden bg-[#3a3a42] px-4">
+                  <TextAnimPreview key={`${textAnim}-${animPlay}`} value={textAnim} theme={theme} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 px-3.5 py-2.5">
+                  <p className="text-[12px] leading-relaxed text-ink-400">
+                    {textAnim === 'AUTO'
+                      ? '금액 구간 1~4단계에 맞춰 아래에서 위로 → 통통 튀기 → 타이핑 → 진동 순으로 세집니다. 미리보기는 2단계 기준입니다.'
+                      : '모든 후원에 이 방식이 적용됩니다.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAnimPlay((n) => n + 1)}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[12.5px] font-semibold text-ink-700 hover:bg-ink-50"
+                  >
+                    <Play size={16} strokeWidth={1.7} />
+                    미리보기
+                  </button>
                 </div>
               </div>
 
-              {ttsProvider === 'naver' ? (
-                <div className="space-y-3">
-                  <div>
-                    <p className="mb-1.5 text-[13px] font-semibold text-ink-700">클로바 화자</p>
-                    <Select value={clovaSpeaker} onChange={(e) => setClovaSpeaker(e.target.value)}>
-                      {CLOVA_SPEAKERS.map((sp) => (
-                        <option key={sp.value} value={sp.value}>
-                          {sp.label}
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                {TEXT_ANIM_OPTIONS.map((o) => {
+                  const active = textAnim === o.value;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      onClick={() => {
+                        setTextAnim(o.value);
+                        // 고르는 즉시 위 미리보기에서 재생된다.
+                        setAnimPlay((n) => n + 1);
+                      }}
+                      aria-pressed={active}
+                      className={cx(
+                        'rounded-2xl border px-3 py-2.5 text-left transition-all',
+                        active
+                          ? 'border-brand-400 bg-brand-50 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
+                          : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50',
+                      )}
+                    >
+                      <span className="block text-[13px] font-bold text-ink-900">{o.label}</span>
+                      <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-400">{o.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* ── TTS ──────────────────────────────────────────────── */}
+            <section>
+              <SectionTitle title="TTS 읽어주기" description="후원자명과 메시지를 음성으로 읽습니다." />
+              <div className="rounded-2xl border border-ink-100 bg-white p-4">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={ttsOn}
+                  onClick={() => setTtsOn((v) => !v)}
+                  className="flex w-full items-center justify-between gap-3"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink-50 text-ink-700">
+                      <Volume2 size={18} strokeWidth={1.7} />
+                    </span>
+                    <span className="text-left">
+                      <span className="block text-[14px] font-bold text-ink-900">TTS {ttsOn ? '켜짐' : '꺼짐'}</span>
+                      <span className="block text-[12px] text-ink-400">
+                        {ttsOn ? '후원 알림을 음성으로 읽어 줍니다.' : '켜면 후원 알림을 음성으로 읽어 줍니다.'}
+                      </span>
+                    </span>
+                  </span>
+                  <span
+                    className={cx(
+                      'relative h-7 w-12 shrink-0 rounded-full transition-colors',
+                      ttsOn ? 'bg-brand-400' : 'bg-ink-200',
+                    )}
+                  >
+                    <span
+                      className={cx(
+                        'absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all',
+                        ttsOn ? 'left-6' : 'left-1',
+                      )}
+                    />
+                  </span>
+                </button>
+
+                {ttsOn ? (
+                  <div className="mt-4 space-y-4 border-t border-ink-100 pt-4">
+                    <div>
+                      <p className="mb-1.5 text-[13px] font-semibold text-ink-700">TTS 제공사</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {TTS_PROVIDERS.map((o) => {
+                          const active = ttsProvider === o.value;
+                          return (
+                            <button
+                              key={o.value}
+                              type="button"
+                              onClick={() => setTtsProvider(o.value)}
+                              aria-pressed={active}
+                              className={cx(
+                                'flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all',
+                                active
+                                  ? 'border-brand-400 bg-brand-50 shadow-[0_6px_16px_rgba(237,166,0,0.18)]'
+                                  : 'border-ink-100 bg-white hover:border-ink-200 hover:bg-ink-50',
+                              )}
+                            >
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-ink-700">
+                                <o.Icon size={18} strokeWidth={1.7} />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-[13px] font-bold text-ink-900">{o.label}</span>
+                                <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-400">{o.desc}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {ttsProvider === 'naver' ? (
+                      <div className="space-y-3">
+                        <div>
+                          <p className="mb-1.5 text-[13px] font-semibold text-ink-700">클로바 화자</p>
+                          <Select value={clovaSpeaker} onChange={(e) => setClovaSpeaker(e.target.value)}>
+                            {CLOVA_SPEAKERS.map((sp) => (
+                              <option key={sp.value} value={sp.value}>
+                                {sp.label}
+                              </option>
+                            ))}
+                          </Select>
+                          <p className="mt-1.5 text-[12px] text-ink-400">
+                            네이버 클라우드 플랫폼 [Clova Voice Premium] 에서 사용 가능한 화자입니다.
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3.5">
+                          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-900">
+                            <KeyRound size={16} strokeWidth={1.7} className="text-ink-500" />
+                            API 인증 정보
+                          </p>
+                          <p className="mt-1 text-[12px] leading-relaxed text-ink-400">
+                            네이버 클라우드 플랫폼 콘솔 &gt; AI·Application Service &gt; Clova Voice 에서 발급한 값을
+                            입력하세요. 저장하면 암호화되어 보관되며 원문은 다시 표시되지 않습니다.
+                          </p>
+                          <div className="mt-3 grid gap-3 md:grid-cols-2">
+                            <Field
+                              label="Client ID"
+                              hint={tts?.hasNaverKey ? `저장됨 ${tts.naverClientIdMasked ?? ''}` : '영문/숫자 8~64자'}
+                            >
+                              <Input
+                                name="naverClientId"
+                                value={naverClientId}
+                                onChange={(e) => setNaverClientId(e.target.value)}
+                                placeholder={tts?.hasNaverKey ? '변경할 때만 입력' : 'X-NCP-APIGW-API-KEY-ID'}
+                                autoComplete="off"
+                                maxLength={64}
+                              />
+                            </Field>
+                            <Field label="Client Secret" hint={tts?.hasNaverKey ? '변경할 때만 입력' : '발급받은 비밀키'}>
+                              <Input
+                                name="naverClientSecret"
+                                type="password"
+                                value={naverClientSecret}
+                                onChange={(e) => setNaverClientSecret(e.target.value)}
+                                placeholder={tts?.hasNaverKey ? '변경할 때만 입력' : 'X-NCP-APIGW-API-KEY'}
+                                autoComplete="new-password"
+                                maxLength={200}
+                              />
+                            </Field>
+                          </div>
+                          <p className="mt-2 text-[12px] leading-relaxed text-ink-400">
+                            두 칸을 비워 두면 이미 저장된 키를 그대로 사용합니다. 서버 합성에 실패하면 방송이 끊기지 않도록
+                            브라우저 음성으로 자동 대체됩니다.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <p className="mb-1.5 text-[13px] font-semibold text-ink-700">목소리</p>
+                        {voices.length === 0 ? (
+                          <p className="rounded-xl bg-ink-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-ink-500">
+                            이 브라우저에서 한국어 음성을 찾지 못했습니다. 저장하면 오버레이를 여는 브라우저(OBS)의 기본
+                            한국어 음성으로 재생됩니다.
+                          </p>
+                        ) : (
+                          <div className="overflow-hidden rounded-xl border border-ink-100">
+                            <VoiceRow
+                              name="기본 (한국어 자동 선택)"
+                              lang=""
+                              selected={autoSelected}
+                              onSelect={() => setTtsVoice('')}
+                              onPreview={() => speakPreview('')}
+                            />
+                            {voices.map((v) => (
+                              <VoiceRow
+                                key={v.voiceURI}
+                                name={v.name}
+                                lang={v.lang}
+                                selected={!autoSelected && ttsVoice === v.name}
+                                onSelect={() => setTtsVoice(v.name)}
+                                onPreview={() => speakPreview(v.name)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <p className="mt-1.5 text-[12px] text-ink-400">
+                          목소리는 오버레이를 여는 브라우저(OBS 브라우저 소스)에 설치된 음성 기준입니다. 선택한 목소리가
+                          없으면 한국어 첫 번째 음성으로 재생됩니다.
+                        </p>
+                        <Notice tone="warning">
+                          OBS 기본 브라우저(CEF)에는 한국어 TTS 음성이 없을 수 있습니다. TTS를 켠 뒤 실제 OBS에서 음성이
+                          나오는지 확인해 주세요. 음성이 나오지 않으면 [네이버 클로바 Voice]로 전환하거나 TTS를 꺼 주세요.
+                        </Notice>
+                      </div>
+                    )}
+
+                    <Field label={`속도 ${Number(ttsSpeed).toFixed(2)}배`}>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[12px] text-ink-400">느리게</span>
+                        <input
+                          type="range"
+                          name="ttsSpeed"
+                          min={0.5}
+                          max={2}
+                          step={0.05}
+                          value={ttsSpeed}
+                          onChange={(e) => setTtsSpeed(e.target.value)}
+                          className="h-10 w-full accent-brand-500"
+                        />
+                        <span className="text-[12px] text-ink-400">빠르게</span>
+                      </div>
+                    </Field>
+                  </div>
+                ) : (
+                  /* 꺼져 있어도 저장값이 초기화되지 않도록 속도를 함께 보낸다 */
+                  <input type="hidden" name="ttsSpeed" value={ttsSpeed} />
+                )}
+              </div>
+            </section>
+
+            {/* ── 세부 표시 설정 ───────────────────────────────────── */}
+            <details className="group rounded-2xl border border-ink-100 bg-white">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+                <span>
+                  <span className="block text-[14px] font-bold text-ink-900">세부 표시 설정</span>
+                  <span className="block text-[12px] text-ink-400">표시 위치 · 시간 · 금액과 메시지 노출 여부</span>
+                </span>
+                <ChevronDown size={18} strokeWidth={1.7} className="text-ink-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-3 border-t border-ink-100 px-4 py-4">
+                <div className="rounded-xl border border-ink-100 px-3 py-1">
+                  <Checkbox
+                    name="enabled"
+                    defaultChecked={setting.enabled}
+                    label="방송 화면에 보이기"
+                    description="끄면 후원 알림이 방송 화면에 표시되지 않습니다."
+                  />
+                  <Checkbox name="showAmount" checked={showAmount} onChange={e => setShowAmount(e.target.checked)} label="후원금 표시" />
+                  <Checkbox name="showMessage" checked={showMessage} onChange={e => setShowMessage(e.target.checked)} label="메시지 표시" />
+                  <Checkbox
+                    name="anonymize"
+                    checked={anonymize} onChange={e => setAnonymize(e.target.checked)}
+                    label="익명 처리"
+                    description="모든 후원자를 '익명의 후원자'로 표시합니다."
+                  />
+                </div>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <Field label="화면 위치">
+                    <Select name="position" value={position} onChange={e => setPosition(e.target.value)}>
+                      {POSITIONS.map((p) => (
+                        <option key={p.value} value={p.value}>
+                          {p.label}
                         </option>
                       ))}
                     </Select>
-                    <p className="mt-1.5 text-[12px] text-ink-400">
-                      네이버 클라우드 플랫폼 [Clova Voice Premium] 에서 사용 가능한 화자입니다.
-                    </p>
-                  </div>
+                  </Field>
+                  <Field label="표시 시간 (ms)" hint="2000~30000ms">
+                    <Input name="durationMs" type="number" min={2000} max={30000} step={500} defaultValue={setting.durationMs} />
+                  </Field>
+                  <Field label="최대 글자 수" hint="10~200자">
+                    <Input name="maxMessageLen" type="number" min={10} max={200} defaultValue={setting.maxMessageLen} />
+                  </Field>
+                </div>
+              </div>
+            </details>
 
-                  <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3.5">
-                    <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-900">
-                      <KeyRound size={16} strokeWidth={1.7} className="text-ink-500" />
-                      API 인증 정보
-                    </p>
-                    <p className="mt-1 text-[12px] leading-relaxed text-ink-400">
-                      네이버 클라우드 플랫폼 콘솔 &gt; AI·Application Service &gt; Clova Voice 에서 발급한 값을
-                      입력하세요. 저장하면 암호화되어 보관되며 원문은 다시 표시되지 않습니다.
-                    </p>
-                    <div className="mt-3 grid gap-3 md:grid-cols-2">
-                      <Field
-                        label="Client ID"
-                        hint={tts?.hasNaverKey ? `저장됨 ${tts.naverClientIdMasked ?? ''}` : '영문/숫자 8~64자'}
-                      >
-                        <Input
-                          name="naverClientId"
-                          value={naverClientId}
-                          onChange={(e) => setNaverClientId(e.target.value)}
-                          placeholder={tts?.hasNaverKey ? '변경할 때만 입력' : 'X-NCP-APIGW-API-KEY-ID'}
-                          autoComplete="off"
-                          maxLength={64}
-                        />
-                      </Field>
-                      <Field label="Client Secret" hint={tts?.hasNaverKey ? '변경할 때만 입력' : '발급받은 비밀키'}>
-                        <Input
-                          name="naverClientSecret"
-                          type="password"
-                          value={naverClientSecret}
-                          onChange={(e) => setNaverClientSecret(e.target.value)}
-                          placeholder={tts?.hasNaverKey ? '변경할 때만 입력' : 'X-NCP-APIGW-API-KEY'}
-                          autoComplete="new-password"
-                          maxLength={200}
-                        />
-                      </Field>
-                    </div>
-                    <p className="mt-2 text-[12px] leading-relaxed text-ink-400">
-                      두 칸을 비워 두면 이미 저장된 키를 그대로 사용합니다. 서버 합성에 실패하면 방송이 끊기지 않도록
-                      브라우저 음성으로 자동 대체됩니다.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <p className="mb-1.5 text-[13px] font-semibold text-ink-700">목소리</p>
-                  {voices.length === 0 ? (
-                    <p className="rounded-xl bg-ink-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-ink-500">
-                      이 브라우저에서 한국어 음성을 찾지 못했습니다. 저장하면 오버레이를 여는 브라우저(OBS)의 기본
-                      한국어 음성으로 재생됩니다.
-                    </p>
-                  ) : (
-                    <div className="overflow-hidden rounded-xl border border-ink-100">
-                      <VoiceRow
-                        name="기본 (한국어 자동 선택)"
-                        lang=""
-                        selected={autoSelected}
-                        onSelect={() => setTtsVoice('')}
-                        onPreview={() => speakPreview('')}
-                      />
-                      {voices.map((v) => (
-                        <VoiceRow
-                          key={v.voiceURI}
-                          name={v.name}
-                          lang={v.lang}
-                          selected={!autoSelected && ttsVoice === v.name}
-                          onSelect={() => setTtsVoice(v.name)}
-                          onPreview={() => speakPreview(v.name)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                  <p className="mt-1.5 text-[12px] text-ink-400">
-                    목소리는 오버레이를 여는 브라우저(OBS 브라우저 소스)에 설치된 음성 기준입니다. 선택한 목소리가
-                    없으면 한국어 첫 번째 음성으로 재생됩니다.
-                  </p>
-                  <Notice tone="warning">
-                    OBS 기본 브라우저(CEF)에는 한국어 TTS 음성이 없을 수 있습니다. TTS를 켠 뒤 실제 OBS에서 음성이
-                    나오는지 확인해 주세요. 음성이 나오지 않으면 [네이버 클로바 Voice]로 전환하거나 TTS를 꺼 주세요.
-                  </Notice>
-                </div>
-              )}
+          </div>
+        </details>
+        {/* 확인 알림창. [확인] 을 눌러야 실제로 저장된다. */}
+        <ConfirmDialog
+          phase={confirm.phase}
+          title="오버레이 설정을 저장할까요?"
+          description="효과 · 테마 · TTS · 세부 표시 설정이 함께 저장되고, 다음 후원부터 방송 화면에 곧바로 적용됩니다."
+          confirmLabel="저장"
+          busyLabel="저장 중"
+          doneOk={state.ok}
+          doneTitle={state.ok ? '저장되었습니다' : '저장하지 못했습니다'}
+          doneDescription={state.message}
+          onConfirm={confirm.confirm}
+          onClose={confirm.close}
+        />
 
-              <Field label={`속도 ${Number(ttsSpeed).toFixed(2)}배`}>
-                <div className="flex items-center gap-3">
-                  <span className="text-[12px] text-ink-400">느리게</span>
-                  <input
-                    type="range"
-                    name="ttsSpeed"
-                    min={0.5}
-                    max={2}
-                    step={0.05}
-                    value={ttsSpeed}
-                    onChange={(e) => setTtsSpeed(e.target.value)}
-                    className="h-10 w-full accent-brand-500"
-                  />
-                  <span className="text-[12px] text-ink-400">빠르게</span>
-                </div>
-              </Field>
-            </div>
-          ) : (
-            /* 꺼져 있어도 저장값이 초기화되지 않도록 속도를 함께 보낸다 */
-            <input type="hidden" name="ttsSpeed" value={ttsSpeed} />
+        {/* 폼 안쪽 기록. 시각을 함께 적어 같은 문구를 다시 저장해도 바뀐 것이 보이게 한다. */}
+        {feedback.toast ? (
+          <Notice tone={feedback.toast.ok ? 'success' : 'danger'}>
+            {feedback.toast.message} <span className="text-ink-400">({feedback.toast.at})</span>
+          </Notice>
+        ) : null}
+
+        <Button
+          type="submit"
+          variant="primary"
+          size="md"
+          disabled={pending || !configured}
+          aria-busy={pending}
+          className={cx(
+            'min-w-[132px] justify-center transition-colors',
+            feedback.justSaved && 'bg-success-500 hover:bg-success-500',
           )}
-        </div>
-      </section>
-
-      {/* ── 세부 표시 설정 ───────────────────────────────────── */}
-      <details className="group rounded-2xl border border-ink-100 bg-white">
-        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-          <span>
-            <span className="block text-[14px] font-bold text-ink-900">세부 표시 설정</span>
-            <span className="block text-[12px] text-ink-400">표시 위치 · 시간 · 금액과 메시지 노출 여부</span>
-          </span>
-          <ChevronDown size={18} strokeWidth={1.7} className="text-ink-400 transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="space-y-3 border-t border-ink-100 px-4 py-4">
-          <div className="rounded-xl border border-ink-100 px-3 py-1">
-            <Checkbox
-              name="enabled"
-              defaultChecked={setting.enabled}
-              label="방송 화면에 보이기"
-              description="끄면 후원 알림이 방송 화면에 표시되지 않습니다."
-            />
-            <Checkbox name="showAmount" defaultChecked={setting.showAmount} label="후원금 표시" />
-            <Checkbox name="showMessage" defaultChecked={setting.showMessage} label="메시지 표시" />
-            <Checkbox
-              name="anonymize"
-              defaultChecked={setting.anonymize}
-              label="익명 처리"
-              description="모든 후원자를 '익명의 후원자'로 표시합니다."
-            />
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            <Field label="화면 위치">
-              <Select name="position" defaultValue={setting.position}>
-                {POSITIONS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="표시 시간 (ms)" hint="2000~30000ms">
-              <Input name="durationMs" type="number" min={2000} max={30000} step={500} defaultValue={setting.durationMs} />
-            </Field>
-            <Field label="최대 글자 수" hint="10~200자">
-              <Input name="maxMessageLen" type="number" min={10} max={200} defaultValue={setting.maxMessageLen} />
-            </Field>
-          </div>
-        </div>
-      </details>
-
-      {/* 확인 알림창. [확인] 을 눌러야 실제로 저장된다. */}
-      <ConfirmDialog
-        phase={confirm.phase}
-        title="오버레이 설정을 저장할까요?"
-        description="효과 · 테마 · TTS · 세부 표시 설정이 함께 저장되고, 다음 후원부터 방송 화면에 곧바로 적용됩니다."
-        confirmLabel="저장"
-        busyLabel="저장 중"
-        doneOk={state.ok}
-        doneTitle={state.ok ? '저장되었습니다' : '저장하지 못했습니다'}
-        doneDescription={state.message}
-        onConfirm={confirm.confirm}
-        onClose={confirm.close}
-      />
-
-      {/* 폼 안쪽 기록. 시각을 함께 적어 같은 문구를 다시 저장해도 바뀐 것이 보이게 한다. */}
-      {feedback.toast ? (
-        <Notice tone={feedback.toast.ok ? 'success' : 'danger'}>
-          {feedback.toast.message} <span className="text-ink-400">({feedback.toast.at})</span>
-        </Notice>
-      ) : null}
-
-      <Button
-        type="submit"
-        variant="primary"
-        size="md"
-        disabled={pending}
-        aria-busy={pending}
-        className={cx(
-          'min-w-[132px] justify-center transition-colors',
-          feedback.justSaved && 'bg-success-500 hover:bg-success-500',
-        )}
-      >
-        <SaveButtonLabel pending={pending} justSaved={feedback.justSaved} label="설정 저장" />
-      </Button>
-    </form>
+        >
+          <SaveButtonLabel pending={pending} justSaved={feedback.justSaved} label="설정 저장" />
+        </Button>
+        {!configured && <p className="text-sm text-ink-500">설정을 저장하려면 아래 방송 준비에서 연결 주소를 발급해 주세요.</p>}
+      </form>
+    </OverlayWorkspace>
   );
 }
 

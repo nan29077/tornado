@@ -21,6 +21,14 @@ fs.mkdirSync(SHOT_DIR, { recursive: true });
 const r = createReporter('금액별 후원 연출');
 const browser = await launch();
 
+async function openOverlayTools(studio) {
+  await gotoReady(studio, `${BASE}/studio/overlay`);
+  for (const title of ['금액별 후원 연출 설정', '방송 화면 확인 및 배치 조정']) {
+    const summary = studio.getByText(title, { exact: true });
+    if (!await summary.evaluate(el => el.parentElement.open)) await summary.click();
+  }
+}
+
 /** 테스트 후원 폼(스튜디오)에 금액을 넣고 보낸다. */
 async function sendTest(studio, amount, donorName = '시뮬레이션') {
   const form = studio.locator('form:has(button:has-text("테스트 후원 보내기"))').first();
@@ -91,7 +99,7 @@ try {
 
   // ══════════════ 1. 스튜디오 화면 ══════════════
   await loginCreator(studio);
-  await gotoReady(studio, `${BASE}/studio/overlay`);
+  await openOverlayTools(studio);
   let text = await bodyText(studio);
   r.ok('금액별 연출 카드가 보인다', text.includes('금액별 연출') && text.includes('연출 방식 저장'));
   r.ok('방식 3가지', ['자동 (추천)', '직접 설정', '끄기'].every((t) => text.includes(t)));
@@ -192,7 +200,7 @@ try {
   // 직접 설정: 구간이 없으면 안내가 뜬다 → 추천 구간(5단계)을 불러와 저장한다.
   text = await saveMode(studio, { mode: 'CUSTOM' });
   r.ok('직접 설정 + 구간 없음 → 안내', text.includes('아직 만든 금액 구간이 없어'));
-  await gotoReady(studio, `${BASE}/studio/overlay`);
+  await openOverlayTools(studio);
   await studio.locator('summary:has-text("고급 설정")').first().click();
   await studio.waitForTimeout(400);
   await studio.locator('button:has-text("추천 구간 불러오기")').first().click();
@@ -210,7 +218,7 @@ try {
   }
 
   // 원복: 구간을 지우고 자동 방식으로 되돌린다.
-  await gotoReady(studio, `${BASE}/studio/overlay`);
+  await openOverlayTools(studio);
   await studio.locator('summary:has-text("고급 설정")').first().click();
   await studio.waitForTimeout(400);
   for (let i = 0; i < 6; i += 1) {
@@ -260,7 +268,7 @@ try {
 
     // 캐시(5초)가 지난 뒤 크리에이터 화면과 방송에 반영되는지
     await studio.waitForTimeout(6000);
-    await gotoReady(studio, `${BASE}/studio/overlay`);
+    await openOverlayTools(studio);
     r.ok('스튜디오 구간 표도 바뀐다', (await bodyText(studio)).includes('5,000원 이상 ~ 30,000원 미만'));
     await sendTest(studio, 5000, '기준변경');
     {

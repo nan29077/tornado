@@ -370,6 +370,7 @@ export function OverlayClient({
   layout = DEFAULT_OVERLAY_LAYOUT,
   debug = false,
   muted = false,
+  sample,
 }: {
   creatorId: string;
   token: string;
@@ -390,8 +391,12 @@ export function OverlayClient({
    * 알림 한 건에 효과음·TTS 가 2~3겹으로 났다. 보이는 PC 틀 하나만 소리를 내고 나머지는 끈다.
    */
   muted?: boolean;
+  /** 스튜디오에서만 그리는 예시. 실시간 연결과 음성을 열지 않는다. */
+  sample?: OverlayPayload;
 }) {
-  const [current, setCurrent] = React.useState<OverlayPayload | null>(null);
+  const [liveEvent, setCurrent] = React.useState<OverlayPayload | null>(null);
+  const current = sample ?? liveEvent;
+  const sampleMode = Boolean(sample);
   const [leaving, setLeaving] = React.useState(false);
   /**
    * 퍼레이드는 알림과 별도 수명으로 끝까지 걷는다(OV-8).
@@ -438,6 +443,7 @@ export function OverlayClient({
 
   // ------------------------------------------------------------- 재생 파이프라인
   React.useEffect(() => {
+    if (sampleMode) return;
     let disposed = false;
     // 파이프라인이 재구성되면 이전 재생 상태를 초기화한다(대기열 정지 방지).
     busy.current = false;
@@ -665,10 +671,11 @@ export function OverlayClient({
       stopCurrentAudio();
       stopBrowserSpeech();
     };
-  }, [defaultDurationMs, creatorId, token, preview, muted]);
+  }, [defaultDurationMs, creatorId, token, preview, muted, sampleMode]);
 
   // --------------------------------------------------------------- SSE 구독
   React.useEffect(() => {
+    if (sampleMode) return;
     let disposed = false;
     let source: StreamHandle | null = null;
     let retry = 0;
@@ -847,7 +854,7 @@ export function OverlayClient({
       source?.close();
       if (typeof window !== 'undefined') window.removeEventListener('message', onAsk);
     };
-  }, [creatorId, token, preview]);
+  }, [creatorId, token, preview, sampleMode]);
 
   // ------------------------------------------------------------------- 콤보
   /**
@@ -998,13 +1005,13 @@ export function OverlayClient({
       ) : null}
 
       {/* 캐릭터 퍼레이드: 알림과 겹치지 않게 반대쪽 가장자리로, 알림과 별도 수명으로 지나간다. */}
-      {parade ? (
+      {parade || (sample && currentSticker?.ensemble === 'parade') ? (
         <CharacterParadeLayer
           // 같은 부모 아래 LevelEffectStage 가 eventId 를 key 로 쓴다. 같은 key 가 겹치면 React 가
           // 이전 행진 DOM 을 지우지 못해 캐릭터가 여러 겹으로 남는다(시뮬레이션에서 발견).
-          key={`parade-${parade.id}`}
+          key={`parade-${parade?.id ?? sample?.eventId}`}
           edge={
-            (positionClass[parade.position || position] ?? positionClass.BOTTOM_CENTER)!.startsWith('items-end')
+            (positionClass[parade?.position || position] ?? positionClass.BOTTOM_CENTER)!.startsWith('items-end')
               ? 'top'
               : 'bottom'
           }

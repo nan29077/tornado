@@ -35,6 +35,7 @@ export function OverlayTabs({ active }: { active: 'donation' | 'game' }) {
             <Link
               key={key}
               href={`/studio/overlay?tab=${key}`}
+              aria-current={on ? 'page' : undefined}
               scroll={false}
               className={cx(
                 'inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-extrabold transition-colors',

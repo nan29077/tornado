@@ -1,3 +1,4 @@
+import { gamePreviewState } from '@/lib/game-preview';
 import { prisma } from '@/server/db';
 import type { Prisma } from '@/generated/prisma/client';
 import { env } from '@/lib/env';
@@ -478,37 +479,9 @@ export async function buildSampleState(creatorId: string, gameId: string): Promi
   const game = await prisma.game.findFirst({ where: { id: gameId, creatorId } });
   if (!game) return null;
 
-  const type = game.type;
-  const config = asRecord(game.config);
-  const shown = publicConfig(type, config, false);
-  const choices = usesChoices(type) ? asStringArray(config.choices) : [];
-
-  return {
-    creatorId,
-    gameId: game.id,
-    roundId: `sample-${game.id}`,
-    type,
-    title: game.title,
-    status: 'OPEN',
-    items: asStringArray(game.items),
-    destinations: type === 'LADDER' ? asStringArray(config.destinations) : [],
-    choices,
-    topic: String(shown.topic ?? ''),
-    question: String(shown.question ?? ''),
-    counts: usesChoices(type) && choices.length > 0 ? choices.map(() => 0) : null,
-    participantCount: 0,
-    participantNames: [],
-    correctCount: type === 'KEYWORD' ? 0 : null,
-    goal: usesDonationTotal(type) ? { target: Number(config.target ?? 0), current: 0 } : null,
-    range: type === 'NUMBER_GUESS' ? { min: Number(config.min ?? 0), max: Number(config.max ?? 0) } : null,
-    prize: String(config.prize ?? config.reward ?? ''),
-    joinUrl: joinUrlFor(game.entryMode, type, SAMPLE_JOIN_CODE, 'OPEN'),
-    joinCode: usesEntries(type) ? SAMPLE_JOIN_CODE : null,
-    closesAt: null,
-    result: null,
-    winners: [],
-    updatedAt: new Date().toISOString(),
-  };
+  return gamePreviewState(creatorId, {
+    id: game.id, type: game.type, title: game.title, items: asStringArray(game.items), config: asRecord(game.config),
+  }, joinUrlFor(game.entryMode, game.type, SAMPLE_JOIN_CODE, 'OPEN'), new Date().toISOString());
 }
 
 /** 참여 링크. 후원 자동 참여 전용 게임은 링크를 만들지 않는다. */
