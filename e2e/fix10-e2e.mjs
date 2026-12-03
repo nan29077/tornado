@@ -5,6 +5,7 @@
  *     그 상태로 다른 항목만 고쳐 다시 저장해도 앞서 바꾼 값이 되돌아가지 않는다
  *  2. 크리에이터 신청 중 회원 탈퇴 → 같은 채널로 다시 신청할 수 있고, 탈퇴 신청은 승인되지 않는다
  *  3. 정지된 크리에이터 샵 상품은 장바구니에 '구매 불가'로 보이고 결제되지 않는다
+ *  4. 찾을 수 없는 화면은 영어 404 대신 화면별 안내를 보여 준다
  *
  * 시드 DB 를 바꾼다(샵 설정 · 크리에이터 정지 등). 전체 실행기는 이 스크립트 앞에서 재시드한다.
  */
@@ -230,6 +231,52 @@ try {
     }
     await actx.close();
     await dctx.close();
+  }
+  // ══════════════ 4. 찾을 수 없는 화면은 영어 404 대신 화면별 안내 (2026-12-03) ══════════════
+  {
+    const NOTICE = [
+      ['/no-such-page', '페이지를 찾을 수 없어요'],
+      ['/watch/AAAAAAAAAAA', '방송국 목록에서 내려간 영상이에요'],
+      ['/watch/abc', '영상을 열 수 없어요'],
+      ['/c/TOR-XXXX/cart', '지금 열 수 없는 크리에이터 샵이에요'],
+      ['/c/TOR-8K2M/shop/nope', '지금 판매하지 않는 상품이에요'],
+      ['/explore/zzz', '없는 목록이에요'],
+      ['/vote/events/nope', '찾는 팬투표 정보가 없어요'],
+      ['/play/ZZZZ', '참여할 수 없는 게임이에요'],
+    ];
+    for (const mobile of [false, true]) {
+      const ctx = await b.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+      const p = await ctx.newPage();
+      const errors = [];
+      p.on('pageerror', (e) => errors.push(e.message));
+      for (const [url, text] of NOTICE) {
+        errors.length = 0;
+        await p.goto(`${BASE}${url}`, { waitUntil: 'load' });
+        await p.waitForTimeout(400);
+        const t = await bodyText(p);
+        r.ok(`${mobile ? '모바일' : 'PC'} ${url} → 안내 화면`, t.includes(text) && !t.includes('could not be found') && errors.length === 0, errors[0] ?? '');
+      }
+      await ctx.close();
+    }
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/watch/AAAAAAAAAAA`, { waitUntil: 'load' });
+    r.ok('내려간 영상 안내에 유튜브에서 보기 링크', (await p.locator('a:has-text("유튜브에서 보기")').getAttribute('href')) === 'https://www.youtube.com/watch?v=AAAAAAAAAAA');
+    r.ok('내려간 영상 안내는 플레이어를 띄우지 않는다', (await p.locator('iframe').count()) === 0);
+    await p.goto(`${BASE}/c/TOR-8K2M/shop/nope`, { waitUntil: 'load' });
+    r.ok('상품 안내의 샵으로 돌아가기 주소', (await p.locator('a:has-text("샵으로 돌아가기")').getAttribute('href')) === '/c/TOR-8K2M');
+    for (const [who, url] of [['donor', '/my/orders/nope'], ['creator1', '/studio/donations/nope'], ['admin', '/admin/creators/nope']]) {
+      const c2 = await b.newContext({ viewport: { width: 1440, height: 900 } });
+      const p2 = await c2.newPage();
+      if (who === 'admin') await loginAdmin(p2);
+      else if (who === 'creator1') await loginCreator(p2);
+      else await login(p2, ACCOUNTS.donor, { expectUrl: /\/(my)?$/ });
+      await p2.goto(`${BASE}${url}`, { waitUntil: 'load' });
+      const t = await bodyText(p2);
+      r.ok(`${url} → 메뉴 틀 안에서 안내`, /찾을 수 없어요/.test(t) && !t.includes('could not be found'));
+      await c2.close();
+    }
+    await ctx.close();
   }
 } catch (e) {
   r.ok('스크립트가 끝까지 실행된다', false, String(e?.message ?? e).slice(0, 200));
