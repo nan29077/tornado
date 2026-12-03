@@ -64,5 +64,12 @@
   },
   "engines": {
     "node": ">=20.19.0"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "fast-uri": "^3.1.9",
+    "mysql2": "^3.26.1",
+    "effect": "^3.22.6",
+    "deepmerge-ts": "^8.0.2"
   }
 }

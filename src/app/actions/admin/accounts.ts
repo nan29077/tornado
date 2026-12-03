@@ -348,6 +348,20 @@ export async function updateCreatorStatus(_prev: AdminActionState, fd: FormData)
     });
     if (before && before.status === status) throw new Error('이미 같은 심사 상태입니다.');
     if (!before) throw new Error('크리에이터를 찾을 수 없습니다.');
+    /**
+     * [10차 P2-2] 탈퇴했거나 이용이 정지된 계정은 승인하지 않는다.
+     * 승인하면 로그인할 수 없는 계정에 MO 번호가 발급되고 후원 문자가 그 번호로 결제된다.
+     */
+    if (status === 'APPROVED') {
+      const owner = await prisma.user.findUnique({ where: { id: before.userId }, select: { status: true, deletedAt: true } });
+      if (!owner || owner.status !== 'ACTIVE' || owner.deletedAt) {
+        throw new Error(
+          owner?.status === 'WITHDRAWN' || owner?.deletedAt
+            ? '탈퇴한 회원의 신청이라 승인할 수 없습니다.'
+            : '이용이 정지된 회원 계정이라 승인할 수 없습니다. 먼저 회원 상태를 확인해 주세요.',
+        );
+      }
+    }
 
     const now = new Date();
     const data =

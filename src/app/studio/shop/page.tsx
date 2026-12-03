@@ -61,7 +61,7 @@ export default async function StudioShopPage() {
     <>
       <PageHeader
         title="도네이도 샵"
-        description="내 샵은 영상 · 쇼핑 · 문자후원 탭으로 구성됩니다. 팬은 내 샵에서 가입·로그인해도 도네이도 통합 회원으로 가입됩니다."
+        description="내 샵은 영상 · 쇼핑 · 후원하기 탭으로 구성됩니다. 팬은 내 샵에서 가입·로그인해도 도네이도 통합 회원으로 가입됩니다."
         action={
           <LinkButton href={`/c/${creator.code}`} target="_blank" variant="secondary">
             <ExternalLink size={15} strokeWidth={2} /> 내 샵 바로가기
@@ -97,7 +97,7 @@ export default async function StudioShopPage() {
                   <Select name="shopDefaultTab" defaultValue={creator.shopDefaultTab}>
                     <option value="VIDEO">영상</option>
                     <option value="SHOP">쇼핑</option>
-                    <option value="DONATE">문자후원</option>
+                    <option value="DONATE">후원하기</option>
                   </Select>
                 </Field>
                 <Field label="영상 후원 최소 금액(원)">

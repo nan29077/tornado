@@ -276,15 +276,28 @@ try {
 
   r.ok('방송·오버레이 화면', ot.includes('후원·게임 오버레이'));
   r.ok('OBS·PRISM 브라우저 소스 안내', ot.includes('OBS·PRISM') && ot.includes('브라우저 소스'));
-  r.ok('권장 크기 안내(1920x1080)', ot.includes('1920x1080'));
   r.ok('발급 상태 표시', ot.includes('연결 주소 발급됨') || ot.includes('발급 상태'));
   r.ok('현재 연결 수 표시', ot.includes('지금 방송에 붙어 있는 소스') || ot.includes('현재 연결'));
+
+  /**
+   * (2026-12-03 10차) 오버레이 화면 개편(12/1) 뒤로 방송 연결 안내 · 테스트 후원은 접힌 칸 안에 있다.
+   *  - [방송 준비 — 방송 프로그램(OBS·PRISM) 연결] : 권장 크기 · 브라우저 소스 URL
+   *  - [방송 화면 확인 및 배치 조정]               : 방송 확인 창 · 테스트 후원 (열었을 때만 그린다)
+   * 예전 [새 탭에서 미리보기] 링크는 없어졌으므로 크리에이터 ID 는 방송 확인 창 주소에서 읽는다.
+   */
+  await o.locator('summary:has-text("방송 준비")').first().click();
+  await o.waitForTimeout(300);
+  r.ok('권장 크기 안내(1920x1080)', (await bodyText(o)).includes('1920x1080'));
   r.ok('브라우저 소스 URL 표시칸', (await o.locator('input[readonly]').count()) > 0);
+
+  await o.locator('#broadcast-tools > summary').click();
+  await o.locator('button:has-text("테스트 후원 보내기")').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   r.ok('테스트 후원 버튼', (await o.locator('button:has-text("테스트 후원 보내기")').count()) > 0);
 
-  const previewHref = await o.locator('a:has-text("새 탭에서 미리보기")').first().getAttribute('href');
-  r.ok('미리보기 링크가 있다', Boolean(previewHref), previewHref ?? '');
-  const creatorId = (previewHref ?? '').match(/\/overlay\/([A-Za-z0-9]+)/)?.[1] ?? null;
+  const previewSrc =
+    (await o.locator('#broadcast-tools iframe[src*="/overlay/"]').first().getAttribute('src', { timeout: 15_000 }).catch(() => null)) ?? '';
+  r.ok('방송 확인 창이 오버레이 주소를 띄운다', previewSrc.includes('/overlay/'), previewSrc.slice(0, 80));
+  const creatorId = previewSrc.match(/\/overlay\/([A-Za-z0-9]+)/)?.[1] ?? null;
   r.ok('오버레이 주소에서 크리에이터 ID 를 얻는다', Boolean(creatorId), creatorId ?? '');
 
   if (creatorId) {
@@ -295,7 +308,7 @@ try {
     r.ok('오버레이 화면이 SSE 로 연결된다', dbg.includes('연결됨'), dbg.slice(0, 120));
 
     // 테스트 후원 발사 → 오버레이에 배너가 뜬다
-    await o.locator('button:has-text("테스트 후원 보내기")').click();
+    await o.locator('button:has-text("테스트 후원 보내기")').first().click();
     await ov2.waitForTimeout(4000);
     const shown = await bodyText(ov2);
     r.ok('테스트 후원이 오버레이에 표시된다', shown.includes('테스트 후원자') && shown.includes('후원하셨습니다'), shown.slice(0, 160));

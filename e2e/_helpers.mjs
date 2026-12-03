@@ -86,7 +86,7 @@ export function createReporter(title) {
  * 시드 스크립트는 .env 를 읽어 SEED_ADMIN_PASSWORD 로 계정을 만들지만, E2E 프로세스 환경에는 그 값이 없을 수 있다.
  * 그러면 관리자 로그인이 전부 실패하므로, 환경변수가 없으면 저장소 루트의 .env 에서 같은 값을 읽는다.
  */
-function seedAdminPassword() {
+export function seedAdminPassword() {
   if (process.env.SEED_ADMIN_PASSWORD) return process.env.SEED_ADMIN_PASSWORD;
   try {
     const text = fs.readFileSync(new URL('../.env', import.meta.url), 'utf8');

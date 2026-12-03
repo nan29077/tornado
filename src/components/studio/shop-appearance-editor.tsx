@@ -44,7 +44,7 @@ export function ShopAppearanceEditor({ banner, margin, defaultBanner, defaultMar
               <img src={previewBanner} alt="선택한 샵 배너 미리보기" className="aspect-[3/1] w-full object-cover" />
               <div className="space-y-2 p-4">
                 <p className="text-[13px] font-extrabold text-ink-900">{creatorName}님의 샵</p>
-                <p className="text-[11px] text-ink-500">영상 · 쇼핑 · 문자후원</p>
+                <p className="text-[11px] text-ink-500">영상 · 쇼핑 · 후원하기</p>
                 <div className="h-10 rounded-lg bg-warm-100" />
               </div>
             </div>

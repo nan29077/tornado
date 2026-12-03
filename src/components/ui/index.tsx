@@ -169,9 +169,24 @@ export function Textarea({ className, ...props }: React.ComponentProps<'textarea
   );
 }
 
+/**
+ * 저장 후 드롭다운이 이전 값으로 보이는 문제 대응 키 (10차 P2-1, 2026-12-03).
+ *
+ * React 19 는 서버 액션이 끝나면 폼을 처음 값(defaultValue)으로 되돌린다. 입력칸·체크박스는 새로 내려온
+ * defaultValue 를 따라가지만, <select> 는 처음 그린 값을 그대로 기억해 **저장 전 값으로 돌아간다.**
+ * 그 상태로 다른 항목을 고쳐 다시 저장하면 방금 바꾼 설정이 되돌아간다.
+ * defaultValue 가 바뀌면 select 를 새로 그려 저장된 값을 보이게 한다. value 로 제어하는 select 는 해당 없다.
+ */
+export function selectResetKey(props: { value?: unknown; defaultValue?: unknown }): string | undefined {
+  if (props.value !== undefined || props.defaultValue === undefined) return undefined;
+  const v = props.defaultValue;
+  return `dv:${Array.isArray(v) ? v.join('\u0001') : String(v)}`;
+}
+
 export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
+      key={selectResetKey(props)}
       className={cx(
         'h-12 w-full rounded-xl border border-ink-200 bg-white px-3 text-[15px] text-ink-900',
         'focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100',

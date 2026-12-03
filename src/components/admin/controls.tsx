@@ -1,6 +1,6 @@
 import * as React from 'react';
 import Link from 'next/link';
-import { Badge, Button, cx } from '@/components/ui';
+import { Badge, Button, cx, selectResetKey } from '@/components/ui';
 import type { Tone } from '@/lib/labels';
 
 /**
@@ -17,7 +17,8 @@ export function AdminInput({ className, ...props }: React.InputHTMLAttributes<HT
 }
 
 export function AdminSelect({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx(controlBase, 'h-9 px-2', className)} {...props} />;
+  // 저장 후 이전 값으로 보이지 않게 저장된 값이 바뀌면 다시 그린다 (10차 P2-1, ui/selectResetKey 참고)
+  return <select key={selectResetKey(props)} className={cx(controlBase, 'h-9 px-2', className)} {...props} />;
 }
 
 export function AdminTextarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {

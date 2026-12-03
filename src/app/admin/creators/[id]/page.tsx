@@ -300,6 +300,14 @@ export default async function AdminCreatorDetailPage({ params }: { params: Promi
             */}
             <div className="mt-3 rounded-xl border border-ink-100 px-3 py-3">
               <p className="mb-2 text-[12.5px] font-bold text-ink-900">심사 상태 변경</p>
+              {creator.user.status !== 'ACTIVE' ? (
+                // [10차 P2-2] 탈퇴·정지 계정의 신청은 승인할 수 없다 (서버에서도 막는다)
+                <div className="mb-3">
+                  <Notice tone="warning" title={creator.user.status === 'WITHDRAWN' ? '탈퇴한 회원의 신청입니다' : '이용이 정지된 회원 계정입니다'}>
+                    이 계정은 로그인할 수 없어 승인할 수 없습니다. 반려 처리만 가능합니다.
+                  </Notice>
+                </div>
+              ) : null}
               <ActionForm
                 action={updateCreatorStatus}
                 submitLabel="심사 상태 변경"

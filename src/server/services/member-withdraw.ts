@@ -63,4 +63,28 @@ export async function cleanupMemberOnWithdraw(tx: Tx, userId: string, now: Date 
   await tx.voteCheer.updateMany({ where: { userId, deletedAt: null }, data: { deletedAt: now, deletedBy: 'WITHDRAW' } });
   await tx.fanBadge.deleteMany({ where: { userId } });
   await tx.fanProfile.deleteMany({ where: { userId } });
+  await withdrawCreatorApplication(tx, userId);
+}
+
+/** 회원 탈퇴로 철회된 크리에이터 신청에 남기는 사유 (관리자 화면 · 상태 안내에 그대로 보인다) */
+export const WITHDRAWN_APPLICATION_REASON = '회원 탈퇴로 크리에이터 신청이 철회되었습니다.';
+
+/**
+ * [10차 P2-2] 아직 승인되지 않은 크리에이터 신청을 탈퇴와 함께 정리한다.
+ *
+ * 예전에는 신청(심사대기 · 반려)이 그대로 남아
+ *  - 신청서의 채널 주소가 계속 "등록된 채널"로 잡혀 같은 채널로 다시 신청할 수 없었고
+ *  - 관리자 심사 목록에 탈퇴 표시 없이 남아 승인하면 로그인할 수 없는 계정에 MO 번호까지 발급됐다.
+ * 채널 주소는 풀어 주고, 신청은 사유와 함께 반려로 닫는다(신청 기록 자체는 남긴다).
+ * 승인된 크리에이터는 이 경로로 탈퇴할 수 없으므로(고객센터 처리) 건드리지 않는다.
+ */
+export async function withdrawCreatorApplication(tx: Tx, userId: string): Promise<boolean> {
+  const app = await tx.creatorProfile.findUnique({ where: { userId }, select: { id: true, status: true } });
+  if (!app || app.status === 'APPROVED') return false;
+  await tx.creatorChannel.deleteMany({ where: { creatorId: app.id } });
+  await tx.creatorProfile.update({
+    where: { id: app.id },
+    data: { status: 'REJECTED', rejectReason: WITHDRAWN_APPLICATION_REASON, reviewRequestedAt: null },
+  });
+  return true;
 }

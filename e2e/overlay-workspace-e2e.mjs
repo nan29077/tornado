@@ -97,6 +97,9 @@ try {
   const data = async () => (await page.request.get(`${BASE}/api/studio/games`)).json();
   const before = await data();
   const picker = page.locator('#studio-game-picker button');
+  // (10차) 탭 이동을 기다린 뒤 센다. 바로 세면 서버가 느릴 때 이전 화면에서 0개로 세어 실패했다
+  await page.waitForURL(/tab=game/);
+  await picker.first().waitFor({ state: 'visible', timeout: 30_000 });
   assert.equal(await picker.count(), 8);
   const beforeSelections = writes.length;
   for (const name of await picker.allTextContents()) {

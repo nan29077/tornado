@@ -59,6 +59,7 @@ export default async function ShopCartPage({ params }: { params: Promise<{ code:
             unitPrice: Number(c.unitPrice),
             quantity: c.quantity,
             sellable: c.sellable,
+            unavailableNote: c.shopOpen ? undefined : '지금은 판매하지 않는 샵의 상품입니다',
             sellerKey: c.product.ownerType === 'ADMIN' ? 'DONAIDO' : `CREATOR:${c.product.creatorId}`,
             sellerLabel: c.product.ownerType === 'ADMIN' ? '도네이도 판매' : '크리에이터 직접 판매',
             shippingFee: Number(c.product.shippingFee),

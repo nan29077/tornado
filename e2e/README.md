@@ -53,7 +53,11 @@ E2E_CHROMIUM=/opt/pw-browsers/chromium npm run test:e2e
 | `fan-e2e.mjs` | 팬챗 버블형(실시간·음성·예약·팬레터·묶음 구독), 팬투표 고도화(출석·미션·초대·서포트·이벤트). **engage 다음에 재시드 없이** 실행된다 |
 | `video-sticker-e2e.mjs` | 영상 상품 연결(플레이어 아래 [이 영상 속 상품] · 외부 플레이어 겹침 없음), 유튜브 API 키·영상 수집 |
 | `overlay-ladder-e2e.mjs` | 금액별 후원 연출 5단계 |
-| `donor-experience-e2e.mjs` | 후원자 화면 반응형·로그인·크리에이터 답글 반영 |
+| `overlay-workspace-e2e.mjs` | 후원·게임 오버레이 화면 개편(12/1): 후원 미리보기 · 효과 선택 · 설정 저장 · 게임 8종 작성 · 송출 |
+| `facebook-e2e.mjs` | SNS 채널 연결 탭 · 페이스북 모의 연동 · 유튜브 OAuth · 할당량 관리자 설정 |
+| `donor-experience-e2e.mjs` | 후원자 화면 반응형·로그인·크리에이터 답글 반영 · PC 메뉴 세로 가운데 고정 |
+| `fix10-e2e.mjs` | 10차 수정: 저장 후 드롭다운 값 유지 · 크리에이터 신청 중 탈퇴 후 재신청 · 탈퇴 신청 승인 차단 · 정지된 샵 상품 결제 차단 |
+| `mobile-scroll-e2e.mjs` | 모바일 고정 버튼(문의 · 방송국) 위치와 자동 흐름 선반 성능. **재시드 없이** 실행된다 |
 | `menu-crawl.mjs` | 관리자·스튜디오·마이·공개 메뉴 전 화면 순회 (전체 실행에는 포함하지 않음) |
 
 관리자 계정 비밀번호는 고정값이 아니다. `.env` 에 `SEED_ADMIN_PASSWORD` 를 넣고 시드한 DB 에서 같은 값으로 실행한다.

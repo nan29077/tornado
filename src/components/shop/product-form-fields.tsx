@@ -1,4 +1,5 @@
 import { ImageUploadField } from '@/components/studio/image-upload-field';
+import { selectResetKey } from '@/components/ui';
 import { PRODUCT_CATEGORIES, PRODUCT_STATUS_LABEL, PRODUCT_STATUSES } from '@/server/services/shop/catalog';
 
 export interface ProductFormValues {
@@ -43,7 +44,7 @@ export function ProductFormFields({ v, isAdmin, suppliers = [] }: { v: ProductFo
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>
           카테고리
-          <select name="category" defaultValue={v.category ?? ''} className={`mt-1 ${input}`}>
+          <select key={selectResetKey({ defaultValue: v.category ?? '' })} name="category" defaultValue={v.category ?? ''} className={`mt-1 ${input}`}>
             <option value="">선택 안 함</option>
             {PRODUCT_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -54,7 +55,7 @@ export function ProductFormFields({ v, isAdmin, suppliers = [] }: { v: ProductFo
         </label>
         <label className={label}>
           판매 상태
-          <select name="status" defaultValue={v.status ?? 'DRAFT'} className={`mt-1 ${input}`}>
+          <select key={selectResetKey({ defaultValue: v.status ?? 'DRAFT' })} name="status" defaultValue={v.status ?? 'DRAFT'} className={`mt-1 ${input}`}>
             {PRODUCT_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {PRODUCT_STATUS_LABEL[s]}
@@ -112,7 +113,7 @@ export function ProductFormFields({ v, isAdmin, suppliers = [] }: { v: ProductFo
       {isAdmin ? (
         <label className={label}>
           공급처
-          <select name="supplierId" defaultValue={v.supplierId ?? ''} className={`mt-1 ${input}`}>
+          <select key={selectResetKey({ defaultValue: v.supplierId ?? '' })} name="supplierId" defaultValue={v.supplierId ?? ''} className={`mt-1 ${input}`}>
             <option value="">지정 안 함 (발주서 대상 아님)</option>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>

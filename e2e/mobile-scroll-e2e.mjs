@@ -1,11 +1,15 @@
 /** 모바일 고정 버튼 · 자동 흐름 선반 회귀 검증. DB 변경 없이 실행한다. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { chromium, webkit, devices } from 'playwright';
+import { webkit, devices } from 'playwright';
+import { launch } from './_helpers.mjs';
 
 const base = process.env.E2E_BASE ?? 'http://localhost:3025';
-const engine = process.env.E2E_BROWSER === 'webkit' ? webkit : chromium;
-const browser = await engine.launch(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {});
+// 크로미움은 공통 도우미로 띄운다(E2E_CHROMIUM · 사전 설치본 경로를 함께 따른다). 사파리 엔진은 E2E_BROWSER=webkit
+const browser =
+  process.env.E2E_BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await launch(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {});
 const { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 13'];
 const context = await browser.newContext({ userAgent, viewport, deviceScaleFactor, isMobile, hasTouch });
 const page = await context.newPage();

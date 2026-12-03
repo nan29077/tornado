@@ -35,7 +35,9 @@ try {
     if (width >= 1024) {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const rect = await rail.boundingBox();
-      check(width + 'px 스크롤 후 메뉴 고정', rect && rect.y >= 0 && rect.y < 60 && rect.y + rect.height <= 950);
+      // (2026-12-01) PC 메뉴는 화면 오른쪽 세로 가운데에 고정된다. 스크롤해도 화면 안 · 가운데 근처에 있어야 한다.
+      const center = rect ? rect.y + rect.height / 2 : -1;
+      check(width + 'px 스크롤 후 메뉴 고정', rect && rect.y >= 0 && rect.y + rect.height <= 950 && Math.abs(center - 475) < 40);
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     if ([1440, 390].includes(width)) await page.screenshot({ path: path.join(output, 'donation-' + width + '.png') });

@@ -344,12 +344,12 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
             문자 한 통으로 보내는 응원
           </span>
 
-          <h1 className={`text-[27px] leading-tight font-black tracking-[-0.035em] sm:text-[34px] ${brandedBanner ? 'sm:max-w-[70%]' : 'drop-shadow-sm'}`}>
+          <h1 className={`text-[27px] leading-tight font-black tracking-[-0.035em] sm:text-[34px] ${brandedBanner ? 'sm:max-w-[58%]' : 'drop-shadow-sm'}`}>
             {creator.displayName} 님에게
             <br />
             응원을 보내세요
           </h1>
-          <p className={`mt-3 text-[13px] leading-relaxed sm:text-[14.5px] ${brandedBanner ? 'text-ink-600 sm:max-w-[70%]' : 'text-white/85 drop-shadow-sm'}`}>
+          <p className={`mt-3 text-[13px] leading-relaxed sm:text-[14.5px] ${brandedBanner ? 'text-ink-600 sm:max-w-[58%]' : 'text-white/85 drop-shadow-sm'}`}>
             문자 1건당 {formatWon(creator.donationAmount)}. 결제가 끝나면 방송 화면과 유튜브 채팅에 내 메시지가
             표시됩니다.
           </p>

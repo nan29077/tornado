@@ -15,6 +15,8 @@ export interface CartLine {
   unitPrice: number;
   quantity: number;
   sellable: boolean;
+  /** 구매할 수 없을 때 보여 줄 사유. 없으면 기본 문구 */
+  unavailableNote?: string;
   sellerKey: string; // DONAIDO | CREATOR:<id>
   sellerLabel: string;
   shippingFee: number;
@@ -81,7 +83,7 @@ export function CheckoutForm({
                 <p className="text-[11.5px] text-ink-400">{l.shopName} 샵 · {l.sellerLabel}</p>
                 <p className="line-clamp-2 text-[13.5px] font-bold text-ink-900">{l.productName}</p>
                 <p className="text-[12px] text-ink-500">{l.variantName}</p>
-                {!l.sellable ? <p className="text-[12px] font-bold text-danger-600">품절·판매 중지 또는 재고 부족</p> : null}
+                {!l.sellable ? <p className="text-[12px] font-bold text-danger-600">{l.unavailableNote ?? '품절·판매 중지 또는 재고 부족'}</p> : null}
                 <div className="mt-1.5 flex items-center justify-between">
                   <div className="flex items-center gap-1">
                     <QtyButton id={l.id} qty={l.quantity - 1} disabled={l.quantity <= 1} label="줄이기" icon={<Minus size={13} />} />

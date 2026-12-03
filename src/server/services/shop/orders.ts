@@ -20,7 +20,7 @@ import { notifySuperAdmins, notifyUser } from '@/server/services/notifications';
 import { applyRate, getShopConfig } from './config';
 import { resolveReferralRate } from './commission';
 import { resolveSourceVideoKey } from './video-products';
-import { getShopProduct } from './catalog';
+import { getShopProduct, isOpenShopCreator } from './catalog';
 import { sealAddress, validateAddress, type AddressInput } from './address';
 
 export const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -134,13 +134,20 @@ export async function listCart(userId: string) {
     },
   });
   const shopIds = [...new Set(items.map((i) => i.shopCreatorId))];
-  const shops = await prisma.creatorProfile.findMany({ where: { id: { in: shopIds } }, select: { id: true, code: true, displayName: true } });
+  const shops = await prisma.creatorProfile.findMany({
+    where: { id: { in: shopIds } },
+    select: { id: true, code: true, displayName: true, status: true, user: { select: { status: true } } },
+  });
   const shopMap = new Map(shops.map((s) => [s.id, s]));
   return items.map((i) => {
     const unit = i.product.price + i.variant.extraPrice;
+    const shopRow = shopMap.get(i.shopCreatorId) ?? null;
+    // [10차 P2-3] 정지·탈퇴한 크리에이터 샵의 상품은 '구매 불가'로 보여 준다 (결제는 placeOrder 에서도 막힌다)
+    const shopOpen = isOpenShopCreator(shopRow);
     const sellable =
-      !i.product.deletedAt && i.product.reviewStatus === 'APPROVED' && i.product.status === 'ON_SALE' && i.variant.active && i.variant.stock >= i.quantity;
-    return { ...i, unitPrice: unit, amount: unit * BigInt(i.quantity), sellable, shop: shopMap.get(i.shopCreatorId) ?? null };
+      shopOpen && !i.product.deletedAt && i.product.reviewStatus === 'APPROVED' && i.product.status === 'ON_SALE' && i.variant.active && i.variant.stock >= i.quantity;
+    const shop = shopRow ? { id: shopRow.id, code: shopRow.code, displayName: shopRow.displayName } : null;
+    return { ...i, unitPrice: unit, amount: unit * BigInt(i.quantity), sellable, shopOpen, shop };
   });
 }
 

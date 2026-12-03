@@ -278,6 +278,11 @@ export async function saveProduct(
   });
 }
 
+/** 샵이 열려 있는 크리에이터인가 (승인 + 계정 활동 중). 공개 샵 화면(loadCreatorDonateProfile)과 같은 기준 */
+export function isOpenShopCreator(c: { status: string; user: { status: string } } | null | undefined): boolean {
+  return Boolean(c && c.status === 'APPROVED' && c.user.status === 'ACTIVE');
+}
+
 /** 샵에 노출 가능한 상품인가 (판매중·승인·삭제 안 됨) */
 export const SELLABLE_PRODUCT: Prisma.ProductWhereInput = {
   deletedAt: null,
@@ -317,9 +322,12 @@ export async function listShopProducts(creatorId: string, opts: { category?: str
 export async function getShopProduct(creatorId: string, productId: string) {
   const display = await prisma.creatorProduct.findUnique({
     where: { creatorId_productId: { creatorId, productId } },
-    select: { active: true, blocked: true },
+    select: { active: true, blocked: true, creator: { select: { status: true, user: { select: { status: true } } } } },
   });
   if (!display || !display.active || display.blocked) return null;
+  // [10차 P2-3] 정지·반려·탈퇴한 크리에이터의 샵은 상품 보기·담기·결제를 모두 막는다.
+  // 예전에는 샵 화면만 닫혀, 미리 담아 둔 상품이 다른 샵 장바구니에서 그대로 결제됐다.
+  if (!isOpenShopCreator(display.creator)) return null;
   const product = await prisma.product.findFirst({
     where: { id: productId, ...SELLABLE_PRODUCT, OR: [{ ownerType: 'ADMIN' }, { ownerType: 'CREATOR', creatorId }] },
     include: {

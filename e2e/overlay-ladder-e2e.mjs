@@ -13,7 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { BASE, bodyText, createReporter, gotoReady, launch, loginAdmin, loginCreator } from './_helpers.mjs';
+import { BASE, bodyText, createReporter, gotoReady, launch, loginAdmin, loginCreator, seedAdminPassword } from './_helpers.mjs';
 
 const SHOT_DIR = process.env.E2E_SHOT_DIR ?? path.resolve(process.cwd(), 'tmp/overlay-ladder');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -232,7 +232,8 @@ try {
   r.ok('자동 방식으로 원복', text.includes('[자동]'));
 
   // ══════════════ 4. 최고관리자 기준 ══════════════
-  if (!process.env.SEED_ADMIN_PASSWORD) {
+  // (10차) 환경변수뿐 아니라 .env 의 값도 읽는다 — 로그인 도우미와 같은 기준. 예전에는 .env 에 값이 있어도 늘 건너뛰었다
+  if (!seedAdminPassword()) {
     console.log('SKIP | 최고관리자 단계 (SEED_ADMIN_PASSWORD 없음)');
   } else {
     const actx = await browser.newContext({ viewport: { width: 1500, height: 950 } });

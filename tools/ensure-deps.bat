@@ -119,4 +119,12 @@ if exist "node_modules\next\package.json" (
     set WHY=Next.js 버전 업데이트 필요
   )
 )
+rem (2026-12-03 10차) 보안 권고로 고정한 하위 패키지(package.json overrides)가 잠금파일 버전과 다르면 다시 설치한다
+if exist "node_modules\.package-lock.json" (
+  call node -e "const fs=require('fs');const o=require('./package.json').overrides||{};const l=require('./package-lock.json').packages||{};for(const n of Object.keys(o)){const w=(l['node_modules/'+n]||{}).version;let h=null;try{h=JSON.parse(fs.readFileSync('node_modules/'+n+'/package.json','utf8')).version}catch{}if(w&&h!==w)process.exit(1)}" >nul 2>&1
+  if errorlevel 1 (
+    set NEEDS=1
+    set WHY=보안 업데이트 패키지 설치 필요
+  )
+)
 exit /b 0
