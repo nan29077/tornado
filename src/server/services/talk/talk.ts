@@ -19,6 +19,7 @@
  * - 결제는 도네이도 샵 결제 모듈(지금은 테스트 결제 mock).
  */
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE, isOpenCreator } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { kstStartOfDay } from '@/lib/datetime';
 import { maskContacts, personalize } from '@/lib/contact-mask';
@@ -104,8 +105,8 @@ export async function subscribeTalk(user: { id: string; name: string | null }, c
   if (closed) return { ok: false, message: closed };
   const cfg = await getTalkConfig();
   if (!cfg.enabled) return { ok: false, message: '지금은 팬챗 구독을 받지 않습니다.' };
-  const creator = await prisma.creatorProfile.findUnique({ where: { id: creatorId }, select: { id: true, status: true, displayName: true, userId: true } });
-  if (!creator || creator.status !== 'APPROVED') return { ok: false, message: '구독할 수 없는 크리에이터입니다.' };
+  const creator = await prisma.creatorProfile.findUnique({ where: { id: creatorId }, select: { id: true, status: true, displayName: true, userId: true, user: { select: { status: true } } } });
+  if (!creator || !isOpenCreator(creator)) return { ok: false, message: '구독할 수 없는 크리에이터입니다.' };
   if (creator.userId === user.id) return { ok: false, message: '내 팬챗방은 구독할 수 없어요.' };
   const room = await prisma.talkRoom.findUnique({ where: { creatorId } });
   if (!room?.open) return { ok: false, message: '아직 팬챗방을 열지 않은 크리에이터입니다.' };
@@ -824,7 +825,7 @@ export async function quoteBundle(userId: string | null, creatorIds: string[]): 
   const empty = { lines: [], listPrice: 0, discountRate: 0, price: 0 };
   if (!cfg.enabled || !cfg.bundleEnabled) return { ok: false, message: '지금은 묶음 구독을 받지 않아요.', ...empty };
   if (ids.length < 2) return { ok: false, message: '크리에이터를 2명 이상 골라 주세요.', ...empty };
-  const creators = await prisma.creatorProfile.findMany({ where: { id: { in: ids }, status: 'APPROVED' }, select: { id: true, code: true, displayName: true, userId: true } });
+  const creators = await prisma.creatorProfile.findMany({ where: { id: { in: ids }, ...OPEN_CREATOR_WHERE }, select: { id: true, code: true, displayName: true, userId: true } });
   const rooms = await prisma.talkRoom.findMany({ where: { creatorId: { in: ids }, open: true }, select: { creatorId: true } });
   const openSet = new Set(rooms.map((r) => r.creatorId));
   const blocks = userId ? new Set((await prisma.talkBlock.findMany({ where: { userId, creatorId: { in: ids } }, select: { creatorId: true } })).map((b) => b.creatorId)) : new Set<string>();

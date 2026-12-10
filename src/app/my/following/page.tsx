@@ -6,6 +6,7 @@ import { ShopActionForm } from '@/components/shop/shop-action-form';
 import { setFollowNotifyAction, toggleFollowAction } from '@/app/actions/shop';
 import { getSessionUser } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export default async function MyFollowingPage() {
   const user = await getSessionUser();
   if (!user) redirect('/login?next=/my/following');
   const follows = await prisma.memberFollow.findMany({
-    where: { userId: user.id, creator: { status: 'APPROVED' } },
+    where: { userId: user.id, creator: { ...OPEN_CREATOR_WHERE } },
     orderBy: { createdAt: 'desc' },
     take: 200,
     include: { creator: { select: { id: true, code: true, displayName: true, avatarUrl: true, liveOn: true, user: { select: { avatarIndex: true } } } } },

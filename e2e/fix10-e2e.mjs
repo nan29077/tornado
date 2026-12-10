@@ -272,6 +272,8 @@ try {
       else if (who === 'creator1') await loginCreator(p2);
       else await login(p2, ACCOUNTS.donor, { expectUrl: /\/(my)?$/ });
       await p2.goto(`${BASE}${url}`, { waitUntil: 'load' });
+      // 메뉴 틀이 먼저 그려지고 안내는 뒤따라 들어온다. 바로 읽으면 서버가 바쁠 때 안내가 아직 없다 (11차 점검에서 간헐 실패)
+      await p2.getByText('찾을 수 없어요').first().waitFor({ timeout: 8000 }).catch(() => {});
       const t = await bodyText(p2);
       r.ok(`${url} → 메뉴 틀 안에서 안내`, /찾을 수 없어요/.test(t) && !t.includes('could not be found'));
       await c2.close();

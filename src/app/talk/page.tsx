@@ -11,6 +11,7 @@ import { formatKst } from '@/lib/datetime';
 import { requestNowMs } from '@/lib/vote-period';
 import { getSessionUser } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { getTalkConfig } from '@/server/services/engagement/config';
 import { listMyTalkRooms } from '@/server/services/talk/talk';
 import { SESSION_STATUS_LABEL, formatKstShort, sweepSessions } from '@/server/services/talk/sessions';
@@ -58,7 +59,7 @@ export default async function TalkHubPage({ searchParams }: { searchParams: Prom
       : Promise.resolve([]),
     talk.enabled
       ? prisma.talkRoom.findMany({
-          where: { open: true, creator: { status: 'APPROVED' } },
+          where: { open: true, creator: { ...OPEN_CREATOR_WHERE } },
           orderBy: { updatedAt: 'desc' },
           take: 12,
           include: { creator: { select: { id: true, code: true, displayName: true, avatarUrl: true, user: { select: { avatarIndex: true } }, _count: { select: { talkSubscriptions: true } } } } },

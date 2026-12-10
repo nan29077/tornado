@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { logger } from '@/lib/logger';
 import { defaultDonorName } from '@/lib/donor-name';
@@ -127,7 +128,7 @@ async function ensureFanAccount(creatorId: string, userId: string): Promise<void
 export async function attributeFanByCreatorCode(userId: string, code: string): Promise<void> {
   try {
     const creator = await prisma.creatorProfile.findFirst({
-      where: { code, status: 'APPROVED' },
+      where: { code, ...OPEN_CREATOR_WHERE },
       select: { id: true },
     });
     if (creator) await attributeFanToCreator(userId, creator.id);

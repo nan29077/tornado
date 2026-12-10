@@ -7,6 +7,7 @@
  */
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { hmac } from '@/lib/crypto';
 import { kstStartOfDay } from '@/lib/datetime';
@@ -51,10 +52,10 @@ export async function castVote(user: { id: string }, input: CastInput, now: Date
 
   const [account, creator] = await Promise.all([
     prisma.user.findUnique({ where: { id: user.id }, select: { id: true, status: true, phoneHash: true, creatorProfile: { select: { id: true } } } }),
-    prisma.creatorProfile.findUnique({ where: { id: input.creatorId }, select: { id: true, status: true, displayName: true } }),
+    prisma.creatorProfile.findUnique({ where: { id: input.creatorId }, select: { id: true, status: true, displayName: true, user: { select: { status: true } } } }),
   ]);
   if (!account || account.status !== 'ACTIVE') return { ok: false, message: '팬투표할 수 없는 계정입니다.' };
-  if (!creator || creator.status !== 'APPROVED') return { ok: false, message: '팬투표할 수 없는 크리에이터입니다.' };
+  if (!creator || !isOpenCreator(creator)) return { ok: false, message: '팬투표할 수 없는 크리에이터입니다.' };
   if (account.creatorProfile?.id === creator.id) return { ok: false, message: '내 채널에는 팬투표할 수 없어요.' };
   if (cfg.requirePhone && !account.phoneHash) return { ok: false, message: '휴대폰 번호를 연결한 회원만 팬투표할 수 있어요. 마이페이지 > 내 정보에서 연결해 주세요.' };
 

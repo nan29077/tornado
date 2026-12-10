@@ -5,6 +5,7 @@ import { ConsoleShell, type NavGroup } from '@/components/layout/console-shell';
 import { getSessionUser, requireCreator } from '@/server/auth';
 import { prisma } from '@/server/db';
 import { getTalkConfig } from '@/server/services/engagement/config';
+import { EMPTY_STUDIO_PENDING, loadStudioPending } from '@/server/services/admin-pending';
 
 export const dynamic = 'force-dynamic';
 
@@ -123,16 +124,23 @@ export default async function StudioLayout({ children }: { children: React.React
 
   // 팬챗 메뉴 (2026-11-17). 1:1 채팅은 최고관리자가 켰을 때만 보인다.
   const talk = await getTalkConfig().catch(() => null);
+  // (11차 P2-2) 내가 처리해야 하는 일 — 배지는 부가 정보라 조회가 실패해도 메뉴는 그대로 뜬다
+  const pending = await loadStudioPending(user.creatorId).catch(() => EMPTY_STUDIO_PENDING);
   const fanGroup: NavGroup = {
     title: '팬챗 · 팬투표',
     items: [
       { href: '/studio/vote', label: '팬투표·랭킹', icon: 'vote' },
       ...(talk?.enabled !== false ? [{ href: '/studio/talk', label: '팬챗 관리', icon: 'talk' as const }] : []),
-      ...(talk?.enabled !== false && talk?.letterEnabled !== false ? [{ href: '/studio/talk/letters', label: '팬레터', icon: 'letter' as const }] : []),
-      ...(talk?.enabled && talk.sessionEnabled ? [{ href: '/studio/talk/sessions', label: '1:1 채팅', icon: 'calendar' as const }] : []),
+      ...(talk?.enabled !== false && talk?.letterEnabled !== false ? [{ href: '/studio/talk/letters', label: '팬레터', icon: 'letter' as const, badge: pending.letters, badgeTone: 'brand' as const }] : []),
+      ...(talk?.enabled && talk.sessionEnabled ? [{ href: '/studio/talk/sessions', label: '1:1 채팅', icon: 'calendar' as const, badge: pending.sessionRequests, badgeTone: 'warning' as const }] : []),
     ],
   };
-  const groups = [baseGroups[0], fanGroup, ...baseGroups.slice(1)];
+  const groups = [baseGroups[0], fanGroup, ...baseGroups.slice(1)].map((group) => ({
+    ...group,
+    items: group.items.map((item) =>
+      item.href === '/studio/shop/orders' ? { ...item, badge: pending.shopOrders, badgeTone: 'warning' as const } : item,
+    ),
+  }));
 
   return (
     <ConsoleShell

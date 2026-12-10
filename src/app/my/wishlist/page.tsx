@@ -5,6 +5,7 @@ import { ShopActionForm } from '@/components/shop/shop-action-form';
 import { toggleWishAction } from '@/app/actions/shop';
 import { getSessionUser } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { formatWon } from '@/lib/money';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ export default async function MyWishlistPage() {
   const productIds = wishes.map((w) => w.productId);
   const [displays, follows] = await Promise.all([
     prisma.creatorProduct.findMany({
-      where: { productId: { in: productIds }, active: true, blocked: false, creator: { status: 'APPROVED' } },
+      where: { productId: { in: productIds }, active: true, blocked: false, creator: { ...OPEN_CREATOR_WHERE } },
       select: { productId: true, creatorId: true, creator: { select: { code: true, displayName: true } } },
     }),
     prisma.memberFollow.findMany({ where: { userId: user.id }, select: { creatorId: true } }),

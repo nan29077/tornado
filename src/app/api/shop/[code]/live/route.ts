@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { maskDisplayName } from '@/components/public/mask';
 
 export const dynamic = 'force-dynamic';
@@ -10,8 +11,8 @@ const PAID = ['BROADCASTED', 'SETTLEMENT_PENDING', 'PARTIAL_DELIVERY_FAILED', 'S
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const creator = await prisma.creatorProfile.findUnique({ where: { code: code.toUpperCase() }, select: { id: true, status: true } });
-  if (!creator || creator.status !== 'APPROVED') return Response.json({ items: [] }, { status: 404 });
+  const creator = await prisma.creatorProfile.findUnique({ where: { code: code.toUpperCase() }, select: { id: true, status: true, user: { select: { status: true } } } });
+  if (!creator || !isOpenCreator(creator)) return Response.json({ items: [] }, { status: 404 });
   const rows = await prisma.donation.findMany({
     where: { creatorId: creator.id, status: { in: [...PAID] }, isTest: false },
     orderBy: { paidAt: 'desc' },

@@ -3,6 +3,7 @@
  * 왕중왕전 후보는 "지난달 월간 TOP N" 을 자동으로 추천하고, 관리자가 코드로 더하거나 뺄 수 있다.
  */
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { previousPeriodKey } from '@/lib/vote-period';
 import { finalizePeriod, rankTally } from './ranking';
@@ -45,7 +46,7 @@ export async function createRound(input: RoundInput, adminUserId: string): Promi
   const ids = [...new Set(input.creatorIds)];
   if (ids.length < 2) throw new Error('후보는 2명 이상이어야 합니다.');
   if (ids.length > 100) throw new Error('후보는 100명까지 넣을 수 있습니다.');
-  const ok = await prisma.creatorProfile.count({ where: { id: { in: ids }, status: 'APPROVED' } });
+  const ok = await prisma.creatorProfile.count({ where: { id: { in: ids }, ...OPEN_CREATOR_WHERE } });
   if (ok !== ids.length) throw new Error('승인되지 않았거나 찾을 수 없는 크리에이터가 후보에 있습니다.');
   const id = newId();
   await prisma.voteRound.create({

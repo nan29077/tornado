@@ -2,6 +2,7 @@
  * 크리에이터 기념일 (2026-11-18) — 생일 · 데뷔일 등. 팬투표 캘린더와 "오늘 생일" 표시에 쓴다.
  */
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { toKst } from '@/lib/datetime';
 
@@ -37,7 +38,7 @@ export async function listCreatorAnniversaries(creatorId: string) {
 export async function monthAnniversaries(month: number) {
   const rows = await prisma.creatorAnniversary.findMany({ where: { month }, orderBy: [{ day: 'asc' }, { kind: 'asc' }], take: 500 });
   const creators = await prisma.creatorProfile.findMany({
-    where: { id: { in: [...new Set(rows.map((r) => r.creatorId))] }, status: 'APPROVED' },
+    where: { id: { in: [...new Set(rows.map((r) => r.creatorId))] }, ...OPEN_CREATOR_WHERE },
     select: { id: true, code: true, displayName: true, avatarUrl: true, user: { select: { avatarIndex: true } } },
   });
   return rows.filter((r) => creators.some((c) => c.id === r.creatorId)).map((r) => ({ ...r, creator: creators.find((c) => c.id === r.creatorId)! }));

@@ -86,6 +86,13 @@ export async function updateUserStatus(_prev: AdminActionState, fd: FormData): P
       after: { status },
     });
     revalidatePath('/admin/users');
+    /**
+     * [11차 P2-1] 크리에이터 계정을 내리면 그 채널은 새 후원 · 팬투표 · 팬챗 구독 · 1:1 예약 · 샵 주문을 받지 않는다
+     * (채널 심사 상태는 '승인' 그대로다). 관리자가 무엇이 멈추고 무엇이 남는지 알 수 있게 결과에 적어 준다.
+     */
+    if (before.role === 'CREATOR' && status !== 'ACTIVE') {
+      return `${before.email ?? userId} 회원 상태를 변경했습니다. 이 계정의 크리에이터 채널은 지금부터 새 후원 · 팬투표 · 팬챗 구독 · 샵 주문을 받지 않습니다. 배정된 MO 번호는 그대로이므로, 번호까지 회수하려면 크리에이터 심사 상태를 '정지'로 바꿔 주세요.`;
+    }
     return `${before.email ?? userId} 회원 상태를 변경했습니다.`;
   });
 }

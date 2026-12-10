@@ -12,6 +12,7 @@
  *   영상 후원 설정(shopVideoDonation)과 무관하게 받고, 결제 기록 종류만 CARD_DONATION 으로 남긴다.
  */
 import { prisma, withAdvisoryLock } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { newId, newTransactionNo } from '@/lib/id';
 import { kstStartOfDay, kstStartOfMonth } from '@/lib/datetime';
 import { formatWon } from '@/lib/money';
@@ -50,9 +51,9 @@ export async function donateToVideo(
   if (closed) return { ok: false, message: closed };
   const creator = await prisma.creatorProfile.findUnique({
     where: { id: input.creatorId },
-    select: { id: true, status: true, displayName: true, shopVideoDonation: true, shopDonationMin: true, maxAmount: true, userId: true },
+    select: { id: true, status: true, displayName: true, shopVideoDonation: true, shopDonationMin: true, maxAmount: true, userId: true, user: { select: { status: true } } },
   });
-  if (!creator || creator.status !== 'APPROVED') return { ok: false, message: '후원할 수 없는 크리에이터입니다.' };
+  if (!creator || !isOpenCreator(creator)) return { ok: false, message: '후원할 수 없는 크리에이터입니다.' };
   // [5차 PAY-C] 내 채널에는 후원할 수 없다 (자기 후원으로 정산금을 만드는 경로 차단)
   if (creator.userId === user.id) return { ok: false, message: '내 채널에는 후원할 수 없어요.' };
   const card = input.kind === 'CARD';

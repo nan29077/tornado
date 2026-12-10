@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma, withAdvisoryLock } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { logger } from '@/lib/logger';
 import { broadcastDonorName } from '@/lib/donor-name';
 import { newId } from '@/lib/id';
@@ -666,6 +667,9 @@ export async function joinByCode(joinCode: string, input: JoinInput): Promise<Jo
   });
   if (!round) fail('참여 코드를 찾을 수 없습니다.');
   if (round.status !== 'OPEN') fail('지금은 참여를 받지 않습니다.');
+  // [11차 P3] 게임을 띄워 둔 채 정지된 채널은 스튜디오에 들어갈 수 없어 회차가 열린 채 남는다 → 참여를 더 받지 않는다
+  const host = await prisma.creatorProfile.findUnique({ where: { id: round.creatorId }, select: { status: true, user: { select: { status: true } } } });
+  if (!isOpenCreator(host)) fail('지금은 참여를 받지 않습니다.');
 
   const game = round.game;
   const type = game.type;

@@ -20,7 +20,8 @@ import { listRewardGrants, REWARD_TYPE_LABEL, GRANT_STATUS_LABEL } from '@/serve
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const r = await prisma.voteRound.findUnique({ where: { id: (await params).id }, select: { title: true } });
+  // 준비 중(DRAFT) 회차는 화면도 열리지 않으므로 탭 제목에도 이름을 싣지 않는다 (11차 P3)
+  const r = await prisma.voteRound.findFirst({ where: { id: (await params).id, status: { not: 'DRAFT' } }, select: { title: true } });
   return { title: r ? `${r.title} | 도네이도 팬투표` : '이벤트 | 도네이도 팬투표' };
 }
 

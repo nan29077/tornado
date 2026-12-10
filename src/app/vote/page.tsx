@@ -10,6 +10,7 @@ import { AutoRefresh, Countdown } from '@/components/vote/live-bits';
 import { ChipScroller } from '@/components/vote/chip-scroller';
 import { getSessionUser } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { getCategoryLeaders, getRanking, RANKING_TABS, resolveRankingTab } from '@/server/services/vote/ranking';
 import { categoryLabel, CONTENT_CATEGORY_SLUGS } from '@/lib/video-hub';
 import { openRounds } from '@/server/services/vote/rounds';
@@ -55,7 +56,7 @@ export default async function VotePage({ searchParams }: { searchParams: SP }) {
   // /vote?vote=코드 → 그 크리에이터 팬투표 창을 바로 연다
   const target = sp.vote
     ? await prisma.creatorProfile.findFirst({
-        where: { code: sp.vote.toUpperCase(), status: 'APPROVED' },
+        where: { code: sp.vote.toUpperCase(), ...OPEN_CREATOR_WHERE },
         select: { id: true, code: true, displayName: true, avatarUrl: true, contentCategory: true, user: { select: { avatarIndex: true } } },
       })
     : null;

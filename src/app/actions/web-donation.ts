@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { kv } from '@/server/redis';
 import { consumeIpRateLimit } from '@/server/rate-limit';
 import { newId } from '@/lib/id';
@@ -238,7 +239,7 @@ export async function verifyWebDonateCode(_prev: WebDonateState, formData: FormD
   // 폼의 creatorId 는 검증되지 않은 값이므로 승인된 크리에이터일 때만 링크에 연결한다.
   const linkedCreator = creatorId
     ? await prisma.creatorProfile.findFirst({
-        where: { id: creatorId, status: 'APPROVED' },
+        where: { id: creatorId, ...OPEN_CREATOR_WHERE },
         select: { id: true, displayName: true },
       })
     : null;

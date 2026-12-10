@@ -12,6 +12,7 @@ import { formatKst, kstDateKey, kstStartOfDay, kstStartOfMonth } from '@/lib/dat
 import { getSessionUser } from '@/server/auth';
 import { donationStatusLabel } from '@/lib/labels';
 import { requireAdminPage } from '@/server/admin-guard';
+import { EMPTY_ADMIN_SHOP_PENDING, loadAdminShopPending } from '@/server/services/admin-pending';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +42,8 @@ export default async function AdminDashboardPage() {
     pendingCreators,
     unverifiedAccounts,
     recentDonations,
+    shopPending,
+    talkReports,
   ] = await Promise.all([
     prisma.donation.aggregate({
       where: { status: { in: PAID_DONATION_STATUSES }, paidAt: { gte: todayStart } },
@@ -82,6 +85,9 @@ export default async function AdminDashboardPage() {
         donor: { select: { phoneMasked: true } },
       },
     }),
+    // (11차 P2-2) 샵 · 환불 · 팬챗 신고 대기열. 조회가 실패해도 대시보드는 떠야 한다
+    loadAdminShopPending().catch(() => EMPTY_ADMIN_SHOP_PENDING),
+    prisma.talkReport.count({ where: { status: 'OPEN' } }).catch(() => 0),
   ]);
 
   const successRate = txTotal === 0 ? null : Math.round((txApproved / txTotal) * 1000) / 10;
@@ -91,7 +97,9 @@ export default async function AdminDashboardPage() {
   const pendingTotal =
     unregistered + limitBlocked + youtubeFailed + openRisks + settlementPending._count._all + openReports + openInquiries
     // 심사 대기·실명확인 대기가 빠져 있어, 신청자가 쌓여도 대기 건이 0 으로 보였다.
-    + pendingCreators + unverifiedAccounts;
+    + pendingCreators + unverifiedAccounts
+    // (11차 P2-2) 환불 요청 · 샵 주문 · 취소·반품 · 상품 검수 · 팬챗 신고도 "손대지 않으면 멈춰 있는" 일이다
+    + shopPending.refunds + shopPending.shopOrders + shopPending.shopClaims + shopPending.productReviews + talkReports;
 
   /** 오늘 기준 타일에서 이동할 때 같은 날짜 조건을 그대로 넘긴다. */
   const todayParam = `from=${kstDateKey(todayStart)}&to=${kstDateKey(todayStart)}`;
@@ -161,7 +169,12 @@ export default async function AdminDashboardPage() {
           </Link>
         ) : null}
         <Link href="/admin/refunds">
-          <StatTile label="환불 관리" value="바로가기" sub="요청 승인·거절 처리" />
+          <StatTile
+            label="환불 요청 대기"
+            value={formatNumber(shopPending.refunds)}
+            sub="승인·거절 · 결제 취소 재시도 대기"
+            tone={shopPending.refunds > 0 ? 'warning' : 'neutral'}
+          />
         </Link>
         <Link href="/admin/creators?status=PENDING">
           <StatTile
@@ -177,6 +190,38 @@ export default async function AdminDashboardPage() {
             value={formatNumber(unverifiedAccounts)}
             sub="인증 전에는 정산 요청 불가"
             tone={unverifiedAccounts > 0 ? 'warning' : 'neutral'}
+          />
+        </Link>
+        <Link href="/admin/shop/orders?f=todo">
+          <StatTile
+            label="샵 처리할 주문"
+            value={formatNumber(shopPending.shopOrders)}
+            sub="도네이도 판매분 발주·발송 대기"
+            tone={shopPending.shopOrders > 0 ? 'warning' : 'neutral'}
+          />
+        </Link>
+        <Link href="/admin/shop/claims">
+          <StatTile
+            label="샵 취소·반품 요청"
+            value={formatNumber(shopPending.shopClaims)}
+            sub="승인·거절 · 재처리 대기"
+            tone={shopPending.shopClaims > 0 ? 'warning' : 'neutral'}
+          />
+        </Link>
+        <Link href="/admin/shop/products?tab=creator">
+          <StatTile
+            label="직접 상품 검수 대기"
+            value={formatNumber(shopPending.productReviews)}
+            sub="검수 전에는 샵에 노출되지 않음"
+            tone={shopPending.productReviews > 0 ? 'warning' : 'neutral'}
+          />
+        </Link>
+        <Link href="/admin/talk/reports">
+          <StatTile
+            label="팬챗 신고 메시지"
+            value={formatNumber(talkReports)}
+            sub="신고된 메시지 확인 대기"
+            tone={talkReports > 0 ? 'danger' : 'neutral'}
           />
         </Link>
       </div>

@@ -11,6 +11,7 @@
  *  - 진열을 내리거나, 관리자가 판매를 막거나, 상품이 판매 중지되면 스티커도 자동으로 숨는다(행은 남긴다).
  */
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { logger } from '@/lib/logger';
 import { SELLABLE_PRODUCT, getShopProduct } from './catalog';
@@ -213,7 +214,7 @@ export async function getShopStickers(creatorId: string): Promise<Record<string,
 export async function getStickerForVideo(creatorCode: string, platform: string, externalId: string): Promise<VideoStickerView | null> {
   if (!isTagPlatform(platform)) return null;
   try {
-    const creator = await prisma.creatorProfile.findFirst({ where: { code: creatorCode, status: 'APPROVED' }, select: { id: true } });
+    const creator = await prisma.creatorProfile.findFirst({ where: { code: creatorCode, ...OPEN_CREATOR_WHERE }, select: { id: true } });
     if (!creator) return null;
     const row = await prisma.videoProductTag.findFirst({
       where: { ...sellableTagWhere(creator.id), platform, externalId },

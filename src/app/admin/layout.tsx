@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { ConsoleShell, type NavGroup } from '@/components/layout/console-shell';
 import { prisma } from '@/server/db';
 import { requireAdmin, type SessionUser } from '@/server/auth';
+import { EMPTY_ADMIN_SHOP_PENDING, loadAdminShopPending } from '@/server/services/admin-pending';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,17 +35,19 @@ export const metadata: Metadata = {
 /** 대기 건수 조회가 실패해도 메뉴는 떠야 한다. 배지는 부가 정보이지 화면의 조건이 아니다. */
 async function loadPendingCounts() {
   try {
-    const [creators, settlements, inquiries, unverifiedAccounts, riskOpen, talkReports] = await Promise.all([
+    const [creators, settlements, inquiries, unverifiedAccounts, riskOpen, talkReports, shop] = await Promise.all([
       prisma.creatorProfile.count({ where: { status: 'PENDING' } }),
       prisma.settlementRequest.count({ where: { status: { in: ['REQUESTED', 'REVIEWING'] } } }),
       prisma.supportInquiry.count({ where: { status: 'OPEN' } }),
       prisma.settlementAccount.count({ where: { verified: false } }),
       prisma.riskDetection.count({ where: { resolved: false } }),
       prisma.talkReport.count({ where: { status: 'OPEN' } }),
+      // (11차 P2-2) 환불 요청 · 샵 주문 · 취소·반품 · 직접 상품 검수 대기도 메뉴에 표시한다
+      loadAdminShopPending(),
     ]);
-    return { creators, settlements, inquiries, unverifiedAccounts, riskOpen, talkReports };
+    return { creators, settlements, inquiries, unverifiedAccounts, riskOpen, talkReports, ...shop };
   } catch {
-    return { creators: 0, settlements: 0, inquiries: 0, unverifiedAccounts: 0, riskOpen: 0, talkReports: 0 };
+    return { creators: 0, settlements: 0, inquiries: 0, unverifiedAccounts: 0, riskOpen: 0, talkReports: 0, ...EMPTY_ADMIN_SHOP_PENDING };
   }
 }
 
@@ -86,7 +89,7 @@ function buildGroups(c: Awaited<ReturnType<typeof loadPendingCounts>>): NavGroup
       title: '결제·거래',
       items: [
         { href: '/admin/payments', label: '결제 내역', icon: 'payments' },
-        { href: '/admin/refunds', label: '환불 처리', icon: 'refunds' },
+        { href: '/admin/refunds', label: '환불 관리', icon: 'refunds', badge: c.refunds, badgeTone: 'warning' },
         {
           href: '/admin/risk',
           label: '한도·이상거래',
@@ -125,10 +128,10 @@ function buildGroups(c: Awaited<ReturnType<typeof loadPendingCounts>>): NavGroup
     {
       title: '도네이도 샵',
       items: [
-        { href: '/admin/shop/products', label: '상품 관리', icon: 'products' },
-        { href: '/admin/shop/orders', label: '주문 관리', icon: 'orders' },
-        { href: '/admin/shop/purchase-orders', label: '발주·배송', icon: 'truck' },
-        { href: '/admin/shop/claims', label: '취소·반품', icon: 'refunds' },
+        { href: '/admin/shop/products', label: '상품 관리', icon: 'products', badge: c.productReviews, badgeTone: 'warning' },
+        { href: '/admin/shop/orders', label: '주문·배송', icon: 'orders', badge: c.shopOrders, badgeTone: 'brand' },
+        { href: '/admin/shop/purchase-orders', label: '발주서', icon: 'truck' },
+        { href: '/admin/shop/claims', label: '취소·반품', icon: 'refunds', badge: c.shopClaims, badgeTone: 'warning' },
         { href: '/admin/shop/settings', label: '공급처·수익률·설정', icon: 'shop' },
       ],
     },

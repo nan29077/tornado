@@ -8,6 +8,7 @@
  * - 크리에이터 몫 배분은 하지 않는다(서포트 팬투표권은 광고 집행에 쓰인다).
  */
 import { prisma } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { getVoteConfig } from '@/server/services/engagement/config';
 import { lockUserTickets, spendTickets } from './wallet';
@@ -31,8 +32,8 @@ export async function createSupport(input: SupportInput, adminUserId: string): P
   if (!input.title.trim()) throw new Error('서포트 제목을 입력해 주세요.');
   if (!Number.isInteger(input.goalTickets) || input.goalTickets < 10 || input.goalTickets > 1_000_000_000) throw new Error('목표 팬투표권은 10개 이상으로 정해 주세요.');
   if (!(input.endsAt > input.startsAt)) throw new Error('종료 시각은 시작 시각보다 뒤여야 합니다.');
-  const c = await prisma.creatorProfile.findUnique({ where: { id: input.creatorId }, select: { id: true, status: true } });
-  if (!c || c.status !== 'APPROVED') throw new Error('승인된 크리에이터만 서포트를 열 수 있습니다.');
+  const c = await prisma.creatorProfile.findUnique({ where: { id: input.creatorId }, select: { id: true, status: true, user: { select: { status: true } } } });
+  if (!c || !isOpenCreator(c)) throw new Error('승인된 크리에이터만 서포트를 열 수 있습니다.');
   const id = newId();
   await prisma.voteSupport.create({
     data: {
@@ -70,6 +71,9 @@ export async function contributeSupport(userId: string, supportId: string, ticke
   const support = await prisma.voteSupport.findUnique({ where: { id: supportId } });
   if (!support || support.status !== 'OPEN' || support.startsAt > now || support.endsAt <= now) return { ok: false, message: '진행 중인 서포트가 아니에요.' };
   if (account.creatorProfile?.id === support.creatorId) return { ok: false, message: '내 서포트에는 참여할 수 없어요.' };
+  // [11차 P2-1] 정지된 크리에이터(채널 정지 · 계정 정지)의 서포트에는 팬투표권을 더 받지 않는다
+  const supportCreator = await prisma.creatorProfile.findUnique({ where: { id: support.creatorId }, select: { status: true, user: { select: { status: true } } } });
+  if (!isOpenCreator(supportCreator)) return { ok: false, message: '지금은 참여할 수 없는 서포트예요.' };
   const left = support.goalTickets - support.raisedTickets;
   if (left <= 0) return { ok: false, message: '이미 목표를 채웠어요.' };
   const use = Math.min(n, left);

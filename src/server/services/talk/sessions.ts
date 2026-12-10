@@ -16,6 +16,7 @@
  * 같은 크리에이터·같은 시작 시각에 살아 있는 예약은 DB 부분 유니크 인덱스로 하나만 허용한다.
  */
 import { prisma, withAdvisoryLock } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { kstDateKey } from '@/lib/datetime';
 import { maskContacts } from '@/lib/contact-mask';
@@ -165,10 +166,10 @@ export async function bookSession(user: { id: string; name: string | null }, cre
   const avail = await sessionAvailability(creatorId, talk);
   if (!avail.available) return { ok: false, message: avail.reason ?? '1:1 채팅을 신청할 수 없습니다.' };
   const [creator, account] = await Promise.all([
-    prisma.creatorProfile.findUnique({ where: { id: creatorId }, select: { id: true, status: true, displayName: true, userId: true } }),
+    prisma.creatorProfile.findUnique({ where: { id: creatorId }, select: { id: true, status: true, displayName: true, userId: true, user: { select: { status: true } } } }),
     prisma.user.findUnique({ where: { id: user.id }, select: { status: true, ageVerified: true } }),
   ]);
-  if (!creator || creator.status !== 'APPROVED') return { ok: false, message: '신청할 수 없는 크리에이터입니다.' };
+  if (!creator || !isOpenCreator(creator)) return { ok: false, message: '신청할 수 없는 크리에이터입니다.' };
   if (creator.userId === user.id) return { ok: false, message: '내 채널에는 신청할 수 없어요.' };
   if (!account || account.status !== 'ACTIVE') return { ok: false, message: '신청할 수 없는 계정입니다.' };
   if (talk.sessionRequireAdult && !account.ageVerified) return { ok: false, message: '1:1 채팅은 성인 인증을 마친 회원만 신청할 수 있어요.' };

@@ -8,6 +8,7 @@
  */
 import crypto from 'node:crypto';
 import { prisma } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { kstDateKey, kstStartOfDay } from '@/lib/datetime';
 import { maskContacts } from '@/lib/contact-mask';
@@ -500,8 +501,18 @@ export async function postCheer(userId: string, input: { creatorId: string; body
   if (!cfg.enabled || !cfg.cheerEnabled) return { ok: false, message: '지금은 응원 댓글을 받지 않아요.' };
   const u = await activeUser(userId);
   if (!u) return { ok: false, message: '댓글을 남길 수 없는 계정입니다.' };
-  const creator = await prisma.creatorProfile.findUnique({ where: { id: input.creatorId }, select: { id: true, status: true } });
-  if (!creator || creator.status !== 'APPROVED') return { ok: false, message: '응원할 수 없는 크리에이터입니다.' };
+  const creator = await prisma.creatorProfile.findUnique({ where: { id: input.creatorId }, select: { id: true, status: true, user: { select: { status: true } } } });
+  if (!creator || !isOpenCreator(creator)) return { ok: false, message: '응원할 수 없는 크리에이터입니다.' };
+  /**
+   * [11차 P3] 크리에이터가 차단한 회원은 그 크리에이터에게 응원 댓글을 남길 수 없다.
+   * 차단은 두 곳에 기록된다 — 팬챗 차단(회원 기준)과 후원 차단(후원자 프로필 기준). 예전에는 둘 다 보지 않아
+   * 후원 · 팬챗은 막혔는데 공개 응원 댓글은 계속 쓸 수 있었고, 크리에이터가 하나씩 지워야 했다.
+   */
+  const [talkBlocked, donorBlocked] = await Promise.all([
+    prisma.talkBlock.findUnique({ where: { creatorId_userId: { creatorId: creator.id, userId } }, select: { id: true } }),
+    prisma.blockedDonor.findFirst({ where: { creatorId: creator.id, donor: { userId } }, select: { id: true } }),
+  ]);
+  if (talkBlocked || donorBlocked) return { ok: false, message: '이 크리에이터에게는 응원 댓글을 남길 수 없어요.' };
   if (input.roundId) {
     const cand = await prisma.voteRoundCandidate.findUnique({ where: { roundId_creatorId: { roundId: input.roundId, creatorId: creator.id } }, select: { id: true } });
     if (!cand) return { ok: false, message: '이 이벤트의 후보가 아니에요.' };

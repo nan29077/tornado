@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { kv } from '@/server/redis';
 import { headers } from 'next/headers';
 import { normalizeCreatorCode } from '@/lib/id';
@@ -91,7 +92,7 @@ export async function lookupCreatorCode(input: string): Promise<LookupResult> {
   const code = normalizeCreatorCode(raw);
   if (/^TOR-[A-Z0-9]{4,8}$/.test(code)) {
     const byCode = await prisma.creatorProfile.findFirst({
-      where: { code, status: 'APPROVED' },
+      where: { code, ...OPEN_CREATOR_WHERE },
       select: creatorSearchSelect,
     });
     if (byCode) return { ok: true, matches: [toSearchItem(byCode)] };
@@ -105,7 +106,7 @@ export async function lookupCreatorCode(input: string): Promise<LookupResult> {
   // 2) 이름 · 채널명 검색
   const matches = await prisma.creatorProfile.findMany({
     where: {
-      status: 'APPROVED',
+      ...OPEN_CREATOR_WHERE,
       OR: [
         { displayName: { contains: raw, mode: 'insensitive' } },
         { channelName: { contains: raw, mode: 'insensitive' } },

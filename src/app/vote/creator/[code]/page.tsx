@@ -11,6 +11,7 @@ import { categoryLabel } from '@/lib/video-hub';
 import { requestNowMs } from '@/lib/vote-period';
 import { getSessionUser } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { getVoteConfig } from '@/server/services/engagement/config';
 import { getCreatorRanks } from '@/server/services/vote/ranking';
 import { getVoteViewer, voteContextOf } from '@/server/services/vote/view';
@@ -22,7 +23,7 @@ import { ANNIVERSARY_KIND_LABEL, listCreatorAnniversaries } from '@/server/servi
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
-  const c = await prisma.creatorProfile.findFirst({ where: { code: (await params).code.toUpperCase() }, select: { displayName: true } });
+  const c = await prisma.creatorProfile.findFirst({ where: { code: (await params).code.toUpperCase(), ...OPEN_CREATOR_WHERE }, select: { displayName: true } });
   return { title: c ? `${c.displayName} 팬투표 | 도네이도` : '팬투표 | 도네이도' };
 }
 
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 export default async function CreatorVotePage({ params }: { params: Promise<{ code: string }> }) {
   const code = (await params).code.toUpperCase();
   const creator = await prisma.creatorProfile.findFirst({
-    where: { code, status: 'APPROVED' },
+    where: { code, ...OPEN_CREATOR_WHERE },
     select: { id: true, code: true, displayName: true, avatarUrl: true, contentCategory: true, user: { select: { avatarIndex: true } } },
   });
   if (!creator) notFound();

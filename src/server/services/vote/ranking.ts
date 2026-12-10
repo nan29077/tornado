@@ -13,6 +13,7 @@
  * 기간이 끝나면 그 기간 집계에는 더 이상 표가 들어오지 않으므로 늦게 확정해도 결과는 같다.
  */
 import { prisma } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { issuePeriodRewards, issueRoundRewards } from './rewards';
 import { newId } from '@/lib/id';
 import { periodKey, periodRange, previousPeriodKey, type VotePeriodType } from '@/lib/vote-period';
@@ -89,7 +90,7 @@ export async function rankTally(
              t.creator_id, c.code, c.display_name, c.avatar_url, u.avatar_index, c.content_category, t.votes
       FROM vote_tally t
       JOIN creator_profile c ON c.id = t.creator_id AND c.status = 'APPROVED'
-      JOIN app_user u ON u.id = c.user_id
+      JOIN app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
       WHERE t.period_type = ${periodType} AND t.period_key = ${key} AND t.votes > 0
         AND (${cat} = '' OR c.content_category = ${cat})
     )
@@ -98,7 +99,7 @@ export async function rankTally(
     ORDER BY rank ASC
     LIMIT ${limit} OFFSET ${offset}`;
   const totalRows = await prisma.$queryRaw<Array<{ n: bigint }>>`
-    SELECT COUNT(*)::bigint AS n FROM vote_tally t JOIN creator_profile c ON c.id = t.creator_id AND c.status = 'APPROVED'
+    SELECT COUNT(*)::bigint AS n FROM vote_tally t JOIN creator_profile c ON c.id = t.creator_id AND c.status = 'APPROVED' JOIN app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
     WHERE t.period_type = ${periodType} AND t.period_key = ${key} AND t.votes > 0
       AND (${cat} = '' OR c.content_category = ${cat})`;
   return { rows, total: Number(totalRows[0]?.n ?? 0) };
@@ -235,7 +236,7 @@ export async function roundRanking(roundId: string, opts: { limit?: number; q?: 
            rc.creator_id, c.code, c.display_name, c.avatar_url, u.avatar_index, c.content_category, COALESCE(t.votes, 0) AS votes
     FROM vote_round_candidate rc
     JOIN creator_profile c ON c.id = rc.creator_id AND c.status = 'APPROVED'
-    JOIN app_user u ON u.id = c.user_id
+    JOIN app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
     LEFT JOIN vote_tally t ON t.period_type = 'ROUND' AND t.period_key = rc.round_id AND t.creator_id = rc.creator_id
     WHERE rc.round_id = ${roundId}
     ORDER BY rank ASC
@@ -265,7 +266,7 @@ export async function getCreatorRanks(creatorId: string, now: Date = new Date(),
       const mine = await prisma.voteTally.findUnique({ where: { periodType_periodKey_creatorId: { periodType: s.type, periodKey: s.pk, creatorId } } });
       if (!mine || mine.votes <= 0n) return;
       const higher = await prisma.$queryRaw<Array<{ n: bigint }>>`
-        SELECT COUNT(*)::bigint AS n FROM vote_tally t JOIN creator_profile c ON c.id = t.creator_id AND c.status = 'APPROVED'
+        SELECT COUNT(*)::bigint AS n FROM vote_tally t JOIN creator_profile c ON c.id = t.creator_id AND c.status = 'APPROVED' JOIN app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
         WHERE t.period_type = ${s.type} AND t.period_key = ${s.pk}
           AND (${cat} = '' OR c.content_category = ${cat})
           AND (t.votes > ${mine.votes} OR (t.votes = ${mine.votes} AND (t.last_vote_at < ${mine.lastVoteAt} OR (t.last_vote_at = ${mine.lastVoteAt} AND t.creator_id < ${creatorId}))))`;
@@ -316,17 +317,17 @@ export async function getHallOfFame(limit = 24) {
     where: { periodType: 'MONTH', rank: 1 },
     orderBy: { periodKey: 'desc' },
     take: limit,
-    include: { creator: { select: { id: true, code: true, displayName: true, avatarUrl: true, status: true, user: { select: { avatarIndex: true } } } } },
+    include: { creator: { select: { id: true, code: true, displayName: true, avatarUrl: true, status: true, user: { select: { avatarIndex: true, status: true } } } } },
   });
   const rounds = await prisma.voteRound.findMany({ where: { kind: 'CHAMPION', status: 'CLOSED' }, orderBy: { endsAt: 'desc' }, take: limit });
   const champs = await prisma.votePeriodResult.findMany({
     where: { periodType: 'ROUND', periodKey: { in: rounds.map((r) => r.id) }, rank: 1 },
-    include: { creator: { select: { id: true, code: true, displayName: true, avatarUrl: true, status: true, user: { select: { avatarIndex: true } } } } },
+    include: { creator: { select: { id: true, code: true, displayName: true, avatarUrl: true, status: true, user: { select: { avatarIndex: true, status: true } } } } },
   });
   const cmap = new Map(champs.map((c) => [c.periodKey, c]));
   return {
-    months: months.filter((m) => m.creator.status === 'APPROVED'),
-    champions: rounds.map((r) => ({ round: r, winner: cmap.get(r.id) ?? null })).filter((x) => x.winner && x.winner.creator.status === 'APPROVED'),
+    months: months.filter((m) => isOpenCreator(m.creator)),
+    champions: rounds.map((r) => ({ round: r, winner: cmap.get(r.id) ?? null })).filter((x) => x.winner && isOpenCreator(x.winner.creator)),
   };
 }
 
@@ -364,7 +365,7 @@ export async function getCategoryLeaders(
       SELECT t.creator_id, c.code, c.display_name, c.avatar_url, u.avatar_index, c.content_category, t.votes, t.last_vote_at
       FROM vote_tally t
       JOIN creator_profile c ON c.id = t.creator_id AND c.status = 'APPROVED'
-      JOIN app_user u ON u.id = c.user_id
+      JOIN app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
       WHERE t.period_type = ${type} AND t.period_key = ${key} AND t.votes > 0 AND c.content_category IS NOT NULL
     ), ranked AS (
       SELECT *,
@@ -404,7 +405,7 @@ export async function getCategoryChampions(months = 3) {
            r.period_key, c.content_category, r.creator_id, c.code, c.display_name, c.avatar_url, u.avatar_index, r.votes
     FROM vote_period_result r
     JOIN creator_profile c ON c.id = r.creator_id AND c.status = 'APPROVED'
-    JOIN app_user u ON u.id = c.user_id
+    JOIN app_user u ON u.id = c.user_id AND u.status = 'ACTIVE'
     WHERE r.period_type = 'MONTH' AND r.period_key = ANY(${keys.map((k) => k.periodKey)}) AND c.content_category IS NOT NULL
     ORDER BY r.period_key DESC, c.content_category ASC, r.rank ASC`;
   return keys.map((k) => ({

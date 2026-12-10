@@ -9,6 +9,7 @@
  *  - DEMO_DATA=true 일 때만 더미 시청자·구독자 수와 더미 라이브를 섞는다.
  */
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { logger } from '@/lib/logger';
 import { liveThumbnailUrl } from '@/lib/shop-video-embed';
 import { getLiveCreators, getVideoFeed } from '@/server/services/video-hub';
@@ -263,7 +264,7 @@ async function loadMine(userId: string): Promise<FanMine> {
     safe(
       '내 구독',
       prisma.memberFollow.findMany({
-        where: { userId, creator: { status: 'APPROVED' } },
+        where: { userId, creator: { ...OPEN_CREATOR_WHERE } },
         orderBy: { createdAt: 'desc' },
         take: 12,
         select: { creator: { select: { code: true, displayName: true, avatarUrl: true, liveOn: true, user: { select: { avatarIndex: true } } } } },

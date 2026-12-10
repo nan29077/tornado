@@ -15,6 +15,7 @@
  */
 import * as React from 'react';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { logger } from '@/lib/logger';
 import { CONTENT_CATEGORY_SLUGS, isVideoCategory, isYouTubeChannelId, platformSlugOf, type LiveCreator, type VideoCategorySlug, type VideoItem } from '@/lib/video-hub';
 import { SEED_CHANNELS, defaultChannelsEnabled } from './video-hub-channels';
@@ -108,7 +109,7 @@ async function loadChannelSpecs(): Promise<ChannelSpec[]> {
 
   const creators = await prisma.creatorProfile
     .findMany({
-      where: { status: 'APPROVED' },
+      where: { ...OPEN_CREATOR_WHERE },
       select: {
         code: true,
         displayName: true,
@@ -153,7 +154,7 @@ function contentCategoryOf(v: string | null | undefined): VideoCategorySlug | nu
 export async function getLiveCreators(limit = 48): Promise<LiveCreator[]> {
   const rows = await prisma.creatorProfile
     .findMany({
-      where: { status: 'APPROVED', liveOn: true },
+      where: { ...OPEN_CREATOR_WHERE, liveOn: true },
       orderBy: { updatedAt: 'desc' },
       take: limit,
       select: {

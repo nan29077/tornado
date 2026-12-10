@@ -3,6 +3,7 @@
 import { cookies } from 'next/headers';
 import { consumeIpRateLimit } from '@/server/rate-limit';
 import { prisma } from '@/server/db';
+import { OPEN_CREATOR_WHERE } from '@/server/services/creator-open';
 import { kv } from '@/server/redis';
 import { newId } from '@/lib/id';
 import { encrypt, maskPhone, normalizePhone, phoneHash } from '@/lib/crypto';
@@ -213,7 +214,7 @@ async function registerGuide(input: {
   // 폼의 creatorId 는 검증되지 않은 값이므로 승인된 크리에이터일 때만 링크에 연결한다.
   const linkedCreator = input.creatorId
     ? await prisma.creatorProfile.findFirst({
-        where: { id: input.creatorId, status: 'APPROVED' },
+        where: { id: input.creatorId, ...OPEN_CREATOR_WHERE },
         select: { id: true, displayName: true },
       })
     : null;

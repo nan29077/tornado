@@ -9,6 +9,7 @@
 import { isOwnUploadUrl } from '@/server/uploads';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/server/db';
+import { isOpenCreator } from '@/server/services/creator-open';
 import { newId } from '@/lib/id';
 import { percentToRate } from './config';
 
@@ -280,7 +281,7 @@ export async function saveProduct(
 
 /** 샵이 열려 있는 크리에이터인가 (승인 + 계정 활동 중). 공개 샵 화면(loadCreatorDonateProfile)과 같은 기준 */
 export function isOpenShopCreator(c: { status: string; user: { status: string } } | null | undefined): boolean {
-  return Boolean(c && c.status === 'APPROVED' && c.user.status === 'ACTIVE');
+  return isOpenCreator(c);
 }
 
 /** 샵에 노출 가능한 상품인가 (판매중·승인·삭제 안 됨) */
