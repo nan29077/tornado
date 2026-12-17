@@ -24,18 +24,14 @@
 > 코드를 고치면서 바로 확인하려면 `도구_수정즉시반영.bat` 을 쓰세요. 저장 즉시 화면에 반영됩니다(HMR).
 > `EBADENGINE` 경고는 사용하지 않는 부가 패키지 경고이므로 무시해도 됩니다.
 
-### B. 정식 개발 환경 — 실제 PostgreSQL 사용
+### B. 실행 파일은 하나로 통일했습니다 (2026-12-18)
 
-운영과 동일한 조건으로 개발할 때 사용합니다. Docker Desktop 이 필요합니다.
+예전에는 별도 PostgreSQL 을 쓰는 `2_개발서버실행.bat`(+ `도구_DB시작.bat` · `도구_최초설치.bat`)이 따로 있었습니다.
+코드는 같은데 **데이터베이스가 달라 두 실행 파일의 화면이 서로 다르게 보여** 헷갈림을 만들어서 삭제했습니다.
+Windows 에서는 **`1_미리보기실행.bat` 하나**만 씁니다. 코드를 고치며 바로 확인할 때는 같은 데이터를 쓰는 `도구_수정즉시반영.bat` 을 씁니다.
 
-| 순서 | 파일 | 설명 |
-|---|---|---|
-| 1 | `도구_DB시작.bat` | PostgreSQL + Redis 컨테이너 시작 |
-| 2 | `도구_최초설치.bat` | 의존성 설치 → Prisma 생성 → 마이그레이션 → 시드 |
-| 3 | `2_개발서버실행.bat` | 개발 서버 실행 + 준비 완료 후 브라우저 자동 열기 |
-
-> Docker 없이 직접 설치한 PostgreSQL 을 쓰셔도 됩니다. `.env` 의 `DATABASE_URL` 만 바꾸고 `도구_최초설치.bat` 을 실행하세요.
-> Redis 는 없어도 동작합니다. 연결에 실패하면 개발 환경에서는 인메모리로 자동 전환됩니다.
+> 운영 DB 와 같은 조건(별도 PostgreSQL)이 필요하면 아래 macOS / Linux 방법(`docker compose` + `npm run dev`)을 그대로 쓰면 됩니다.
+> 이때는 `.env` 의 `DATABASE_URL` 데이터베이스를 쓰므로 미리보기와 화면 데이터가 다릅니다.
 
 ### 그 외
 
@@ -46,10 +42,11 @@
 | `도구_상세진단.bat` | 상세 진단 로그 생성 (`logs\diag.log`) |
 | `도구_설치복구.bat` | 깨진 node_modules 복구 (npm ci + 무결성 검사) |
 | `도구_미리보기복구.bat` | `.next` 빌드 폴더가 잠겨 미리보기가 죽을 때 복구 실행 |
-| `도구_DB초기화.bat` | 정식 개발 환경 DB 초기화 + 시드 |
-| `도구_테스트실행.bat` | 통합 테스트 27개 실행 후 시드 재생성 |
+| `도구_DB초기화.bat` | 미리보기 DB(.pglite) 초기화. 기존 데이터는 `.pglite.backup-날짜시각` 으로 옮겨 두고, 다음 실행 때 새로 시드 |
+| `도구_데모데이터정리.bat` | 미리보기 DB 의 demo- 더미 데이터 정리 (배포 전) |
+| `도구_테스트실행.bat` | 통합 테스트 실행 (메모리 임시 DB 사용, 미리보기 데이터는 건드리지 않음) |
 
-**필요한 사전 설치**: [Node.js LTS](https://nodejs.org) (필수) · [Docker Desktop](https://www.docker.com/products/docker-desktop/) (B 방식만) · [Git](https://git-scm.com) (선택)
+**필요한 사전 설치**: [Node.js LTS](https://nodejs.org) (필수) · [Git](https://git-scm.com) (선택)
 
 ## 빠른 시작 (macOS / Linux)
 
@@ -112,7 +109,7 @@ curl -X POST http://localhost:3025/api/webhooks/mo \
 | `npm run preview` | 내장 DB(PGlite) 로 미리보기 실행 |
 | `npm run check:db` | DB 연결 점검 |
 
-> `npm test` 는 실행 전후로 DB 를 비웁니다. 테스트 후에는 `npm run db:seed` 로 다시 채우세요.
+> `npm test` 는 실행할 때마다 메모리 안에 임시 PGlite DB 를 새로 띄워 씁니다. `.env` 의 DB 나 미리보기 데이터는 건드리지 않습니다.
 > 미리보기 내장 DB(PGlite, 포트 5433)를 대상으로 테스트할 때는 연결 풀이 자동으로 1개로 고정됩니다. PGlite 는 연결을 하나의 세션에 다중화하므로 풀이 2개 이상이면 동시 요청이 서로 섞여 실패합니다.
 
 ---

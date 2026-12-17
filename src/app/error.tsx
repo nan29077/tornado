@@ -46,7 +46,7 @@ export default function ErrorPage({
             </p>
             <ol className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-ink-700">
               <li>간편 미리보기: 열려 있는 서버 창을 모두 닫고 <strong>1_미리보기실행.bat</strong> 하나만 다시 실행</li>
-              <li>별도 PostgreSQL: <strong>도구_DB시작.bat</strong> 실행 후 <strong>도구_최초설치.bat</strong> 로 마이그레이션·시드 확인</li>
+              <li>데이터가 꼬였을 때: <strong>3_서버종료.bat</strong> 뒤 <strong>도구_DB초기화.bat</strong> (기존 데이터는 백업 폴더로 옮겨 둠)</li>
               <li>직접 설치한 PostgreSQL: <strong>.env</strong> 의 DATABASE_URL 확인</li>
               <li><strong>도구_환경점검.bat</strong> 으로 원인 자동 점검, 상태는 <a className="underline" href="/api/health">/api/health</a></li>
             </ol>

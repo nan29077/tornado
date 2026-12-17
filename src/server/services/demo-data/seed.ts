@@ -412,8 +412,10 @@ export async function cleanDemoData(db: PrismaClient): Promise<DemoCleanResult> 
       ]);
       removed++;
     } catch {
-      await db.creatorProfile.update({ where: { id: c.id }, data: { status: 'SUSPENDED', liveOn: false, suspendedAt: new Date() } });
-      await db.user.update({ where: { id: c.userId }, data: { status: 'SUSPENDED' } });
+      // 다른 기록(정산 · 레퍼럴 등)이 물려 있어 지울 수 없으면 정지로 남긴다.
+      // (2026-12-18) update → updateMany: 이미 없는 행이어도 정리 전체가 멈추지 않게 한다.
+      await db.creatorProfile.updateMany({ where: { id: c.id }, data: { status: 'SUSPENDED', liveOn: false, suspendedAt: new Date() } });
+      await db.user.updateMany({ where: { id: c.userId }, data: { status: 'SUSPENDED' } });
       suspended++;
     }
   }

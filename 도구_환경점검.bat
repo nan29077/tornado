@@ -26,14 +26,8 @@ where npm >nul 2>nul
 if errorlevel 1 (echo     설치되지 않음) else (for /f "tokens=*" %%v in ('npm -v') do echo     %%v)
 
 echo.
-echo [3] Docker
-where docker >nul 2>nul
-if errorlevel 1 (
-  echo     설치되지 않음 ^(직접 설치한 PostgreSQL 을 쓰신다면 무시^)
-) else (
-  docker ps --filter "name=tornado-postgres" --format "     컨테이너: {{.Names}} {{.Status}}" 2>nul
-  docker ps --filter "name=tornado-redis" --format "     컨테이너: {{.Names}} {{.Status}}" 2>nul
-)
+echo [3] 미리보기 데이터
+if exist ".tornado-server.lock" (echo     실행 잠금 파일 있음 -^> 서버가 켜져 있거나 비정상 종료됨. 이상하면 3_서버종료.bat) else (echo     실행 잠금 파일 없음)
 
 echo.
 echo [4] 프로젝트 파일
@@ -52,11 +46,18 @@ netstat -ano | findstr /r /c:":3025 .*LISTENING" >nul 2>nul
 if errorlevel 1 (echo     사용 가능) else (echo     이미 사용 중 -^> 기존 서버 창을 확인하세요)
 
 echo.
-echo [6] 데이터베이스 연결
-if exist "node_modules" (
-  call npm run check:db
+echo [6] 미리보기 내장 데이터베이스 연결 ^(포트 5433^)
+rem (2026-12-18) 개발 서버(별도 PostgreSQL)를 없애 미리보기 DB 만 확인한다. 내장 DB 는 미리보기 서버가 켜져 있을 때만 열린다.
+netstat -ano | findstr /r /c:":5433 .*LISTENING" >nul 2>nul
+if errorlevel 1 (
+  echo     미리보기 서버가 꺼져 있어 건너뜁니다. 1_미리보기실행.bat 을 켠 뒤 다시 점검하세요.
 ) else (
-  echo     node_modules 가 없어 확인을 건너뜁니다.
+  if exist "node_modules" (
+    set "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/postgres"
+    call npm run check:db
+  ) else (
+    echo     node_modules 가 없어 확인을 건너뜁니다.
+  )
 )
 
 echo.

@@ -33,15 +33,15 @@ docs/              분석·설계 보고서, 운영 문서
 
 ## 실행 방법
 
-루트 배치 파일은 번호가 붙은 3개가 기본이고, 나머지는 `도구_` 접두사를 쓴다.
+루트 배치 파일은 번호가 붙은 `1_미리보기실행.bat` · `3_서버종료.bat` · `4_깃푸시.bat` 이 기본이고(2번은 삭제), 나머지는 `도구_` 접두사를 쓴다.
 
 - **`1_미리보기실행.bat`** (또는 `npm run preview`) — Docker/PostgreSQL 설치 없이 내장 DB(PGlite)로 실행. 포트 3025.
   - 프로덕션 빌드 방식이라 소스가 바뀌면 재빌드(1~3분)를 한다. 실제 서비스와 같은 조건으로 최종 확인할 때 쓴다.
-- **`2_개발서버실행.bat`** — 실제 PostgreSQL + Redis 를 쓰는 개발 서버. 처음에는 `도구_DB시작.bat` -> `도구_최초설치.bat` 순으로 준비한다.
+- (2026-12-18) 별도 PostgreSQL 을 쓰던 `2_개발서버실행.bat` · `도구_DB시작.bat` · `도구_최초설치.bat` 은 삭제했다. 코드는 같은데 DB 가 달라 두 실행 파일의 화면이 다르게 보였기 때문이다. Windows 실행은 `1_미리보기실행.bat` 하나로 통일하고, 데이터 도구(`도구_DB초기화.bat` · `도구_데모데이터정리.bat` · `도구_MO번호정리.bat`)도 모두 미리보기 DB(`.pglite`)를 대상으로 한다. 되살리지 않는다.
 - **`3_서버종료.bat`** — 창을 닫아도 남아 있는 서버를 정리한다. 창을 정상적으로 닫으면 서버도 함께 종료된다.
 - **`도구_수정즉시반영.bat`** — 저장하면 서버 재시작 없이 화면에 바로 반영된다(HMR). 코드를 고치는 동안에는 이쪽을 쓴다. `1_미리보기실행.bat` 과 같은 실행기에 `PREVIEW_MODE=dev` 를 준 것이다.
 - 문제가 생기면 `도구_환경점검.bat` 으로 원인을 먼저 점검하고, 로그가 필요하면 `도구_상세진단.bat` 을 쓴다.
-- 그 밖의 도구: `도구_설치복구.bat`(node_modules 복구), `도구_미리보기복구.bat`(`.next` 잠김 복구), `도구_DB초기화.bat`, `도구_테스트실행.bat`.
+- 그 밖의 도구: `도구_설치복구.bat`(node_modules 복구), `도구_미리보기복구.bat`(`.next` 잠김 복구), `도구_DB초기화.bat`(미리보기 DB 를 백업 폴더로 옮기고 새로 시작), `도구_데모데이터정리.bat`, `도구_테스트실행.bat`(메모리 임시 DB).
 - 공통 의존성 점검기는 `tools/ensure-deps.bat` 이다. 각 배치 파일이 `call` 로 부르므로 이름과 위치를 바꾸지 않는다.
 - `.env` 에 `NODE_ENV` 를 넣지 않는다. 빌드/실행 모드가 뒤섞여 React 오류가 난다.
 - `src/app/error.tsx` 등 에러 바운더리에서 훅(useEffect 등)을 쓰지 않는다. `/_global-error` 프리렌더가 실패한다.
@@ -60,7 +60,7 @@ npm run preview      # 내장 DB(PGlite)로 미리보기 (설치 불필요)
 npm run dev          # 개발 서버 (외부 PostgreSQL 필요)
 npm run build        # 프로덕션 빌드
 npm run typecheck    # tsc --noEmit
-npm test             # Vitest (DB 를 비우므로 실행 후 db:seed 필요)
+npm test             # Vitest (메모리 임시 PGlite 사용 — 미리보기·.env DB 를 건드리지 않음)
 npm run db:migrate   # prisma migrate dev
 npm run db:seed      # 시드 데이터
 npm run db:reset     # 초기화 + 시드

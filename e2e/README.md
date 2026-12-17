@@ -8,6 +8,10 @@
 
 ## 실행 방법
 
+> (2026-12-18) Windows 의 `2_개발서버실행.bat` 은 삭제했다. 아래처럼 **별도 PostgreSQL**(`docker compose -p tornado up -d`)을
+> 띄워 `npm run dev` 로 실행한다. 스크립트마다 `.env` 의 `DATABASE_URL` DB 를 초기화·재시드하므로
+> **미리보기 데이터(.pglite)를 대상으로 돌리지 않는다.**
+
 ```bash
 # 1) 터미널 A — 앱 실행
 npm run dev

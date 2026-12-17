@@ -6,11 +6,11 @@ title 토네이도 - 테스트
 
 echo.
 echo ==========================================
-echo   핵심 흐름 통합 테스트 (27개)
+echo   핵심 흐름 통합 테스트
 echo ==========================================
 echo.
-echo   [주의] 테스트는 개발 DB 를 비웁니다.
-echo          끝난 뒤 시드 데이터를 다시 생성합니다.
+echo   테스트는 실행할 때마다 메모리 안의 임시 데이터베이스를 새로 만들어 씁니다.
+echo   미리보기 데이터(.pglite)는 건드리지 않습니다.
 echo.
 
 call "%~dp0tools\ensure-deps.bat"
@@ -21,10 +21,6 @@ if errorlevel 1 (
 
 call npm test
 set TESTRESULT=%errorlevel%
-
-echo.
-echo [작업] 시드 데이터 재생성
-call npm run db:seed
 
 echo.
 if "%TESTRESULT%"=="0" (

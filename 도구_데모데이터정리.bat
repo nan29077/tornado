@@ -12,11 +12,8 @@ echo.
 echo   demo- 로 시작하는 더미 크리에이터 · 상품을 모두 지웁니다.
 echo   실제 데이터는 건드리지 않습니다.
 echo.
-echo   * 미리보기(1_미리보기실행.bat)를 쓰는 경우:
-echo     .env 의 DEMO_DATA 를 clean 으로 바꾸고 미리보기를 다시 켠 뒤
-echo     메인 화면을 한 번 열면 자동으로 정리됩니다. (그 다음 DEMO_DATA 줄을 지우세요)
-echo.
-echo   * 이 도구는 개발 서버 DB(.env 의 DATABASE_URL)를 정리합니다.
+echo   대상: 1_미리보기실행.bat 이 쓰는 내장 데이터베이스(.pglite) — 화면에 보이는 데이터
+echo   먼저 3_서버종료.bat 으로 서버를 꺼 주세요.
 echo.
 set /p CONFIRM="계속하려면 Y 를 입력하세요: "
 if /i not "%CONFIRM%"=="Y" (
@@ -31,13 +28,15 @@ if errorlevel 1 (
   exit /b 1
 )
 
-call npx tsx scripts/demo-data.ts clean
+node tools\preview-db-run.mjs scripts\demo-data.ts clean
 if errorlevel 1 (
   echo.
-  echo [실패] 데이터베이스 연결을 확인해 주세요. 도구_DB시작.bat 을 먼저 실행해 보세요.
+  echo [실패] 정리하지 못했습니다. 위 안내를 확인해 주세요.
   pause
   exit /b 1
 )
 echo.
-echo 정리했습니다. .env 의 DEMO_DATA 줄도 지우거나 false 로 바꿔 주세요.
+echo 정리했습니다.
+echo [중요] .env 의 DEMO_DATA 가 true 면 미리보기를 다시 켤 때 더미가 다시 들어갑니다.
+echo        더미를 계속 빼 두려면 .env 의 DEMO_DATA 를 false 로 바꿔 주세요.
 pause
