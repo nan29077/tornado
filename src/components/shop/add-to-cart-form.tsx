@@ -26,14 +26,22 @@ export function AddToCartForm({
   /** 영상 상품 스티커에서 열었으면 그 영상 키 (구매 출처 기록) */
   sourceVideo?: string;
 }) {
-  const first = variants.find((v) => v.stock > 0) ?? variants[0];
-  const [variantId, setVariantId] = React.useState(first?.id ?? '');
+  /*
+   * (2026-12-17 12차) 옵션이 여러 개면 처음에는 아무것도 고르지 않은 상태로 둔다.
+   * 예전에는 첫 옵션(M 등)이 미리 골라져 있어, 옵션을 확인하지 않고 그대로 담기 쉬웠다.
+   * 옵션이 하나뿐이면(기본 옵션 포함) 지금처럼 자동으로 고른다.
+   */
+  const choosable = variants.filter((x) => x.stock > 0);
+  const mustChoose = choosable.length > 1;
+  const first = choosable[0] ?? variants[0];
+  const [variantId, setVariantId] = React.useState(mustChoose ? '' : first?.id ?? '');
   const [qty, setQty] = React.useState(1);
+  const [needOption, setNeedOption] = React.useState(false);
   const v = variants.find((x) => x.id === variantId);
   const unit = basePrice + (v?.extraPrice ?? 0);
-  const max = Math.min(99, v?.stock ?? 0);
+  const max = v ? Math.min(99, v.stock) : 1;
 
-  if (soldOut || !v) {
+  if (soldOut || choosable.length === 0) {
     return <div className="rounded-2xl bg-ink-100 py-4 text-center text-[14px] font-extrabold text-ink-500">품절된 상품입니다</div>;
   }
   if (!loggedIn) {
@@ -44,7 +52,15 @@ export function AddToCartForm({
     );
   }
   return (
-    <ShopActionForm action={addToCartAction} className="space-y-3">
+    <ShopActionForm
+      action={addToCartAction}
+      className="space-y-3"
+      onSubmitCheck={() => {
+        if (variantId) return true;
+        setNeedOption(true);
+        return false;
+      }}
+    >
       {(pending) => (
         <>
           <input type="hidden" name="shopCode" value={shopCode} />
@@ -57,12 +73,19 @@ export function AddToCartForm({
               <span className="text-[12.5px] font-bold text-ink-600">옵션</span>
               <select
                 value={variantId}
+                aria-invalid={needOption || undefined}
                 onChange={(e) => {
                   setVariantId(e.target.value);
+                  setNeedOption(false);
                   setQty(1);
                 }}
-                className="mt-1 h-11 w-full rounded-xl border border-warm-300 bg-white px-3 text-[14px]"
+                className="mt-1 h-11 w-full rounded-xl border border-warm-300 bg-white px-3 text-[14px] aria-[invalid]:border-danger-500"
               >
+                {mustChoose ? (
+                  <option value="" disabled>
+                    옵션을 선택하세요
+                  </option>
+                ) : null}
                 {variants.map((o) => (
                   <option key={o.id} value={o.id} disabled={o.stock <= 0}>
                     {o.name}
@@ -71,6 +94,11 @@ export function AddToCartForm({
                   </option>
                 ))}
               </select>
+              {needOption ? (
+                <span role="alert" className="mt-1 block text-[12.5px] font-semibold text-danger-600">
+                  옵션을 선택해 주세요.
+                </span>
+              ) : null}
             </label>
           ) : null}
           <div className="flex items-center justify-between rounded-2xl bg-warm-50 px-3 py-2.5">

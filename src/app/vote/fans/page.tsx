@@ -12,7 +12,7 @@ import { getSessionUser } from '@/server/auth';
 import { FAN_LEVELS, getFanRanking } from '@/server/services/vote/fan';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '팬 랭킹 | 도네이도 팬투표' };
+export const metadata: Metadata = { title: '팬 랭킹 | 팬투표' };
 
 /** 팬 랭킹 (2026-11-18) — 가장 많이 팬투표한 팬 · 팬 레벨 */
 export default async function FanRankingPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {

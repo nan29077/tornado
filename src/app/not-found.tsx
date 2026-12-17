@@ -1,6 +1,6 @@
 import { NotFoundNotice } from '@/components/layout/not-found-notice';
 
-export const metadata = { title: '페이지를 찾을 수 없어요 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '페이지를 찾을 수 없어요', robots: { index: false, follow: false } };
 
 /** 앱 전체 기본 안내. 아래 구역별 not-found 가 없는 주소에서 보인다 */
 export default function NotFound() {

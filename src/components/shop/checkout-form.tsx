@@ -5,6 +5,7 @@ import { Minus, Plus, Trash2 } from '@/components/brand/icons';
 import { checkoutAction, updateCartAction } from '@/app/actions/shop';
 import { ShopActionForm } from './shop-action-form';
 import { cx } from '@/components/ui';
+import { AddressSearchButton } from './address-search-button';
 
 export interface CartLine {
   id: string;
@@ -137,7 +138,10 @@ export function CheckoutForm({
                     <input name="recipient" required maxLength={30} placeholder="받는 분" className="h-11 rounded-xl border border-warm-300 px-3 text-[14px]" aria-label="받는 분" />
                     <input name="phone" required inputMode="tel" maxLength={20} placeholder="연락처" className="h-11 rounded-xl border border-warm-300 px-3 text-[14px]" aria-label="연락처" />
                   </div>
-                  <input name="zipcode" required inputMode="numeric" maxLength={5} placeholder="우편번호 5자리" className="h-11 w-40 rounded-xl border border-warm-300 px-3 text-[14px]" aria-label="우편번호" />
+                  <div className="flex items-start gap-2">
+                    <input name="zipcode" required inputMode="numeric" maxLength={5} placeholder="우편번호 5자리" className="h-11 w-40 rounded-xl border border-warm-300 px-3 text-[14px]" aria-label="우편번호" />
+                    <AddressSearchButton />
+                  </div>
                   <input name="address1" required maxLength={200} placeholder="주소" className="h-11 rounded-xl border border-warm-300 px-3 text-[14px]" aria-label="주소" />
                   <input name="address2" maxLength={100} placeholder="상세 주소" className="h-11 rounded-xl border border-warm-300 px-3 text-[14px]" aria-label="상세 주소" />
                   <label className="flex items-center gap-2 text-[12.5px] text-ink-600">

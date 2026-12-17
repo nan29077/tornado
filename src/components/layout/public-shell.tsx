@@ -17,7 +17,6 @@ import { isVideoHubEnabled } from '@/server/services/video-hub';
  */
 export async function PublicShell({
   children,
-  aside,
   home = false,
   leftPane,
   mobileVideoPreview,
@@ -26,7 +25,6 @@ export async function PublicShell({
   /** 상단 헤더 가운데(로고와 메뉴 사이)에 띄울 영역. 메인 [구독자 전용] 탭의 시청 현황 등 */
   headerExtra?: React.ReactNode;
   children: React.ReactNode;
-  aside?: React.ReactNode;
   home?: boolean;
   /**
    * PC(xl 이상) 화면 왼쪽 여백에 놓을 영역 (메인 화면의 영상 영역).
@@ -84,7 +82,7 @@ export async function PublicShell({
 
   return (
     <div className="public-page" data-public-home={home || undefined}>
-      <PublicShellClient aside={aside} home={home} headerExtra={headerExtra} leftPane={leftPane} videoHubEnabled={isVideoHubEnabled()} viewer={viewer} mockMode={isServiceInMockMode()} business={env.business} marginPreset={margin}>
+      <PublicShellClient home={home} headerExtra={headerExtra} leftPane={leftPane} videoHubEnabled={isVideoHubEnabled()} viewer={viewer} mockMode={isServiceInMockMode()} business={env.business} marginPreset={margin}>
         {children}
       </PublicShellClient>
       <SupportWidget faqs={faqs} loggedIn={Boolean(user)} hasThread={hasThread} mobileVideoPreview={mobileVideoPreview} />

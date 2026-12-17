@@ -12,7 +12,7 @@ import { getTalkConfig } from '@/server/services/engagement/config';
 import { getComposerState, listMyLetters } from '@/server/services/talk/talk';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '팬레터 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '팬레터', robots: { index: false, follow: false } };
 
 /** 팬레터 — 구독자가 크리에이터에게 긴 편지를 보낸다. 크리에이터만 읽고, 답장은 보낸 팬에게만 보인다 */
 export default async function TalkLettersPage({ params }: { params: Promise<{ code: string }> }) {

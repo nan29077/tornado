@@ -6,6 +6,7 @@ import { kv } from '@/server/redis';
 import { createSession, verifyPassword } from '@/server/auth';
 import { isSameOrigin } from '@/server/request-guard';
 import { clientIpFromRequest, consumeRateLimit } from '@/server/rate-limit';
+import { attributeFanFromReturnPath } from '@/server/services/creator-fans';
 
 export const runtime = 'nodejs';
 
@@ -91,6 +92,8 @@ export async function POST(req: Request) {
 
   await createSession(user.id);
   await kv.del(`rl:login:${parsed.data.email.toLowerCase()}`).catch(() => undefined);
+  // 크리에이터 샵(/c/코드)의 로그인 화면에서 들어왔으면 그 크리에이터의 팬으로 귀속한다(일반회원만).
+  if (nextPath && user.role === 'DONOR') await attributeFanFromReturnPath(user.id, nextPath);
 
   const home = user.role === 'ADMIN' ? '/admin' : user.role === 'CREATOR' ? '/studio' : '/my';
   const redirect = nextPath ?? home;

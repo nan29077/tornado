@@ -10,7 +10,7 @@ import { EMPTY_STUDIO_PENDING, loadStudioPending } from '@/server/services/admin
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '크리에이터 관리자 | 도네이도',
+  title: '크리에이터 관리자',
   robots: { index: false, follow: false },
 };
 

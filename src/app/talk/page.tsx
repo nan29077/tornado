@@ -19,7 +19,7 @@ import { ensureDemoData } from '@/server/services/demo-data';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: '팬챗 | 도네이도', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '팬챗', robots: { index: false, follow: false } };
 
 function timeAgo(d: Date | null, now: number): string {
   if (!d) return '';

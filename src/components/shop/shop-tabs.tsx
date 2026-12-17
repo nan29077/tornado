@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Clapperboard, HeartHandshake, MessagesSquare, ShoppingBag } from '@/components/brand/icons';
 import { cx } from '@/components/ui';
+import { ShopTabsScroll } from './shop-tabs-scroll';
 
 export type ShopTab = 'video' | 'shop' | 'donate' | 'talk';
 
@@ -36,7 +37,7 @@ export function ShopTabs({ code, active, live, talk = false }: { code: string; a
     ...(talk ? [{ key: 'talk' as const, label: '팬챗', icon: <MessagesSquare size={16} strokeWidth={1.85} /> }] : []),
   ];
   return (
-    <nav aria-label="도네이도 샵 탭" className="sticky top-[64px] z-30 -mx-4 mt-5 bg-warm-50/95 px-4 py-2 backdrop-blur lg:static lg:mx-0 lg:px-0">
+    <nav id="shop-tabs" aria-label="도네이도 샵 탭" className="scroll-mt-16 sticky top-[64px] z-30 -mx-4 mt-5 bg-warm-50/95 px-4 py-2 backdrop-blur lg:static lg:mx-0 lg:px-0">
       <div className={cx('grid gap-1 rounded-2xl bg-white p-1 shadow-card', tabs.length >= 4 ? 'grid-cols-4' : 'grid-cols-3')}>
         {tabs.map((t) => (
           <Link
@@ -54,6 +55,7 @@ export function ShopTabs({ code, active, live, talk = false }: { code: string; a
           </Link>
         ))}
       </div>
+      <ShopTabsScroll targetId="shop-tabs" />
     </nav>
   );
 }

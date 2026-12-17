@@ -4,14 +4,14 @@ import Link from 'next/link';
 import { LogIn } from '@/components/brand/icons';
 import { PublicShell } from '@/components/layout/public-shell';
 import { PageHeader } from '@/components/public/page-header';
-import { Button, Card, CardTitle, Field, Input, Notice, LinkButton } from '@/components/ui';
+import { Button, Card, Field, Input, Notice } from '@/components/ui';
 import { SocialAuthButtons } from '@/components/public/social-auth';
 import { TestLoginPanel } from '@/components/public/test-login';
 import { SOCIAL_LABEL, type SocialProvider } from '@/server/adapters/social';
 import { isDevFeatureRequestAllowed } from '@/server/request-ip';
 
 export const metadata: Metadata = {
-  title: '로그인 | 도네이도',
+  title: '로그인',
   description: '도네이도 계정으로 로그인하고 후원 내역과 결제 설정을 확인하세요.',
 };
 
@@ -46,7 +46,7 @@ export default async function LoginPage({
   const showTestLogin = await isDevFeatureRequestAllowed();
 
   return (
-    <PublicShell aside={<LoginAside />}>
+    <PublicShell>
       <PageHeader
         eyebrow="로그인"
         title="도네이도 계정으로 로그인"
@@ -141,27 +141,3 @@ function safeDecode(v: string): string {
   }
 }
 
-function LoginAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>비밀번호가 기억나지 않나요</CardTitle>
-        <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
-          현재 비밀번호 재설정은 고객센터 문의를 통해 처리하고 있습니다. 가입한 이메일과 함께 접수해 주세요.
-        </p>
-        <LinkButton href="/support" variant="secondary" size="md" className="mt-3 w-full">
-          고객센터 문의
-        </LinkButton>
-      </Card>
-      <Card>
-        <CardTitle>크리에이터이신가요</CardTitle>
-        <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
-          가입 신청 후 승인되면 크리에이터 콘솔에서 후원 번호와 방송 연동을 설정할 수 있습니다.
-        </p>
-        <LinkButton href="/creator-apply" variant="secondary" size="md" className="mt-3 w-full">
-          크리에이터 가입 신청
-        </LinkButton>
-      </Card>
-    </div>
-  );
-}

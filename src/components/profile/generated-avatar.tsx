@@ -20,6 +20,18 @@ export function normalizeAvatarIndex(index: number | null | undefined, seed: str
     : avatarIndexFromSeed(seed || 'donaido');
 }
 
+/**
+ * 화면 표시용 가벼운 캐릭터 이미지 (2026-12-17 12차).
+ * 원본(512px PNG, 장당 약 130KB)은 그대로 두고, 화면에는 320px WebP(장당 약 11KB)를 쓴다.
+ * 캐릭터는 화면에서 최대 64px 안팎으로 보여서, 3배 밀도 화면에서도 320px 이면 선명하다.
+ * 저장된 값(avatarUrl)이 원본 경로여도 표시할 때만 바꾸므로 DB 는 손대지 않는다.
+ */
+const CHARACTER_PNG = /^\/avatars\/donaido-v2\/(avatar-\d{2})\.png$/;
+export function characterDisplaySrc(url: string): string {
+  const m = CHARACTER_PNG.exec(url);
+  return m ? `/avatars/donaido-v2/sm/${m[1]}.webp` : url;
+}
+
 export function GeneratedAvatar({
   seed,
   avatarIndex,
@@ -32,7 +44,7 @@ export function GeneratedAvatar({
   className?: string;
 }) {
   const index = normalizeAvatarIndex(avatarIndex, seed);
-  const avatarSrc = `/avatars/donaido-v2/avatar-${String(index + 1).padStart(2, '0')}.png`;
+  const avatarSrc = `/avatars/donaido-v2/sm/avatar-${String(index + 1).padStart(2, '0')}.webp`;
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -74,7 +86,7 @@ export function ProfileAvatar({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={imageUrl}
+        src={characterDisplaySrc(imageUrl)}
         alt={`${name || '사용자'} 프로필`}
         className={cx(
           'inline-block shrink-0 rounded-full bg-brand-50 object-cover shadow-[0_5px_14px_rgba(23,22,26,0.15)] ring-2 ring-white',

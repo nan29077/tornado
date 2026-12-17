@@ -9,7 +9,7 @@ import { getTalkConfig } from '@/server/services/engagement/config';
 import { searchFanArchive } from '@/server/services/talk/talk';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '팬챗 보관함 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '팬챗 보관함', robots: { index: false, follow: false } };
 
 /** 팬챗 보관함 — 크리에이터 메시지만 모아 보기 (구독 중일 때) */
 export default async function TalkArchivePage({ params }: { params: Promise<{ code: string }> }) {

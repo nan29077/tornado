@@ -4,7 +4,7 @@ import { Notice } from '@/components/ui';
 import { loadCreatorDonateProfile } from '@/server/services/creator-donate-profile';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '이용방법 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '이용방법', robots: { index: false, follow: false } };
 
 /** 후원 페이지 안의 이용방법. 공용 /how-it-works 로 나가지 않는다. */
 export default async function CreatorHowItWorksPage({ params }: { params: Promise<{ code: string }> }) {

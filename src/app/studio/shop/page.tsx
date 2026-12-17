@@ -213,7 +213,7 @@ export default async function StudioShopPage() {
           </Card>
         </section>
 
-        <section>
+        <section id="seller-info" className="scroll-mt-24">
           <SectionTitle title="판매자 정보" description="직접 상품을 판매할 때 필요합니다. 상품 상세 하단에 표시되며, 도네이도는 통신판매중개자로 함께 표시됩니다." />
           <Card>
             {missing.length > 0 ? (

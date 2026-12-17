@@ -5,6 +5,7 @@
  */
 import { revalidatePath } from 'next/cache';
 import { getSessionUser } from '@/server/auth';
+import { attributeFanToCreator } from '@/server/services/creator-fans';
 import { consumeRateLimit } from '@/server/rate-limit';
 import { logger } from '@/lib/logger';
 import { parsePayMethod } from '@/server/services/vote/purchase';
@@ -49,6 +50,7 @@ export async function subscribeTalkAction(_p: TalkActionState, fd: FormData): Pr
   try {
     const r = await subscribeTalk(user, text(fd, 'creatorId'), method);
     if (r.ok) {
+      await attributeFanToCreator(user.id, text(fd, 'creatorId'));
       const code = text(fd, 'code');
       if (code) revalidatePath(`/c/${code}`);
       revalidatePath('/my/talk');
@@ -234,7 +236,10 @@ export async function bookSessionAction(_p: TalkActionState, fd: FormData): Prom
   if (!rl.ok) return fail('잠시 후 다시 시도해 주세요.');
   try {
     const r = await bookSession(user, text(fd, 'creatorId'), text(fd, 'startsAt'), method, text(fd, 'note'));
-    if (r.ok) revalidatePath('/my/talk');
+    if (r.ok) {
+      revalidatePath('/my/talk');
+      await attributeFanToCreator(user.id, text(fd, 'creatorId'));
+    }
     return { ok: r.ok, message: r.message, nonce: Date.now(), redirectTo: r.sessionId ? `/my/talk/sessions/${r.sessionId}` : undefined };
   } catch (e) {
     return friendly(e, '1:1 신청');

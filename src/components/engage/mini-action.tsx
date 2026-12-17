@@ -4,9 +4,13 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from '@/components/brand/icons';
 import { cx } from '@/components/ui';
+import { useKeepFormValuesOnError } from '@/components/ui/keep-form-values';
 
 type State = { ok: boolean; message?: string; nonce?: number; redirectTo?: string };
 type Action = (prev: State, fd: FormData) => Promise<State>;
+
+/** 실패 응답이면 입력값을 되살린다 (keep-form-values) */
+const isFailed = (s: { ok: boolean; message?: string }) => !s.ok && Boolean(s.message);
 
 /**
  * 회원 화면용 작은 액션 폼 (2026-11-17). 숨은 값 + 버튼 하나, 결과 문구를 그 자리에 보여 준다.
@@ -33,6 +37,8 @@ export function MiniAction({
 }) {
   const router = useRouter();
   const [state, formAction, pending] = React.useActionState(action, { ok: false } as State);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(formRef, state, isFailed);
   React.useEffect(() => {
     if (state.ok && state.nonce) {
       if (state.redirectTo) router.push(state.redirectTo);
@@ -46,6 +52,7 @@ export function MiniAction({
     : 'bg-ink-900 text-white hover:bg-ink-800';
   return (
     <form
+      ref={formRef}
       action={formAction}
       className={cx(full ? 'w-full' : 'inline-block', className)}
       onSubmit={confirm ? (e) => { if (!window.confirm(confirm)) e.preventDefault(); } : undefined}

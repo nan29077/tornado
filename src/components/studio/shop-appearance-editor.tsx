@@ -7,6 +7,7 @@ import { SHOP_APPEARANCE_PRESETS, isShopBannerUrl, isShopMarginPreset, shopAppea
 import { isSiteImageSelection, siteImageUrl, siteMarginPanelUrl } from '@/lib/site-images';
 import { ImageUploadField } from './image-upload-field';
 import { cx } from '@/components/ui';
+import { bannerDisplaySrc } from '@/lib/banners';
 
 function marginPreview(value: string): string {
   return shopMarginImageUrl(value) ?? siteImageUrl('margin', value) ?? siteMarginPanelUrl(value, 'left');
@@ -41,7 +42,7 @@ export function ShopAppearanceEditor({ banner, margin, defaultBanner, defaultMar
           <div className="relative overflow-hidden rounded-2xl border border-warm-300 bg-warm-100 px-[15%] py-5" style={{ backgroundImage: `url("${previewMargin}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
             <div className="overflow-hidden rounded-xl border border-white bg-white shadow-card">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewBanner} alt="선택한 샵 배너 미리보기" className="aspect-[3/1] w-full object-cover" />
+              <img src={bannerDisplaySrc(previewBanner)} alt="선택한 샵 배너 미리보기" className="aspect-[3/1] w-full object-cover" />
               <div className="space-y-2 p-4">
                 <p className="text-[13px] font-extrabold text-ink-900">{creatorName}님의 샵</p>
                 <p className="text-[11px] text-ink-500">영상 · 쇼핑 · 후원하기</p>
@@ -88,7 +89,7 @@ function AppearancePicker({ kind, value, onChange, onBusyChange, defaultImage }:
             <input type="radio" name={`${kind}Choice`} value={p.id} checked={!customMode && value === p.id} onChange={() => choose(p.id)} className="peer sr-only" />
             <span className="block overflow-hidden rounded-xl border-2 border-ink-100 bg-warm-50 transition group-hover:border-brand-300 peer-checked:border-brand-500 peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-brand-600 peer-focus-visible:ring-offset-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.image} alt={p.name} loading="lazy" className={cx('w-full object-cover', kind === 'banner' ? 'aspect-[3/1]' : 'aspect-[3/2]')} />
+              <img src={bannerDisplaySrc(p.image)} alt={p.name} loading="lazy" className={cx('w-full object-cover', kind === 'banner' ? 'aspect-[3/1]' : 'aspect-[3/2]')} />
               <span className="block truncate px-2 py-2 text-[11.5px] font-bold text-ink-700">{p.name}</span>
             </span>
           </label>

@@ -8,7 +8,7 @@ import { EMPTY_ADMIN_SHOP_PENDING, loadAdminShopPending } from '@/server/service
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '통합 관리자 | 도네이도',
+  title: '통합 관리자',
   robots: { index: false, follow: false },
 };
 

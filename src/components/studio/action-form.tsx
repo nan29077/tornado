@@ -5,6 +5,10 @@ import { Button, Notice, cx } from '@/components/ui';
 import { SecretBox } from '@/components/studio/copy';
 import { ConfirmDialog, useConfirmSubmit } from '@/components/studio/confirm-dialog';
 import type { StudioActionState } from '@/app/actions/studio';
+import { useKeepFormValuesOnError } from '@/components/ui/keep-form-values';
+
+/** 실패 응답이면 입력값을 되살린다 (keep-form-values) */
+const isFailed = (s: { ok: boolean; message?: string }) => !s.ok && Boolean(s.message);
 
 /**
  * 크리에이터 관리자 공용 액션 폼.
@@ -62,6 +66,7 @@ export function ActionForm({
   const [state, formAction, pending] = React.useActionState(action, initial);
   const formRef = React.useRef<HTMLFormElement>(null);
   const confirm = useConfirmSubmit(formRef, state, pending);
+  useKeepFormValuesOnError(formRef, state, isFailed);
 
   // 응답이 새로 도착했고 성공이면 결과가 보이는 자리로 옮겨 준다.
   const seenState = React.useRef(state);
@@ -161,6 +166,7 @@ export function InlineActionForm({
   const [state, formAction, pending] = React.useActionState(action, initial);
   const formRef = React.useRef<HTMLFormElement>(null);
   const confirm = useConfirmSubmit(formRef, state, pending);
+  useKeepFormValuesOnError(formRef, state, isFailed);
 
   if (disabled) {
     return <span className="text-[12px] text-ink-300">{disabledReason ?? '처리 불가'}</span>;

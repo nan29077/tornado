@@ -141,6 +141,7 @@ export function ConsoleShell({
   return (
     <div className="console-canvas relative min-h-dvh">
       <ConsoleCornerMascot />
+      <a href="#main-content" className="skip-link">본문 바로가기</a>
       <header className="console-header sticky top-0 z-40 border-b backdrop-blur-xl">
         <div className="flex h-16 items-center gap-3 px-4 lg:px-6">
           <button
@@ -152,7 +153,7 @@ export function ConsoleShell({
           >
             {open ? <X size={18} strokeWidth={1.6} /> : <Menu size={18} strokeWidth={1.6} />}
           </button>
-          <Link href="/" className="hidden sm:block">
+          <Link href="/" aria-label="도네이도 메인으로" className="hidden sm:block">
             <Logo compact />
           </Link>
           <span className="min-w-0 flex-1 truncate text-[15px] font-black tracking-[-0.025em] text-ink-900">{title}</span>
@@ -284,7 +285,7 @@ export function ConsoleShell({
           페이지가 아니라 이 상자를 기준으로 붙는다(= 스크롤해도 따라오지 않는다).
           clip 은 스크롤 상자를 만들지 않으므로 가로 넘침만 자르고 sticky 는 그대로 동작한다.
         */}
-        <main className="console-content min-w-0 max-w-full flex-1 overflow-x-clip px-3 py-4 sm:px-4 sm:py-5 lg:px-7 lg:py-7">
+        <main id="main-content" tabIndex={-1} className="console-content outline-none min-w-0 max-w-full flex-1 overflow-x-clip px-3 py-4 sm:px-4 sm:py-5 lg:px-7 lg:py-7">
           <div className="mx-auto w-full max-w-[1480px]">{children}</div>
         </main>
       </div>

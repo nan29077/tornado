@@ -10,7 +10,8 @@ export async function finishSocialSignup(data: FormData) {
   const jar = await cookies();
   const pending = readSocialPending(jar.get(SOCIAL_PENDING_COOKIE)?.value);
   if (!pending) redirect('/login?error=social_error');
-  if (data.get('agree') !== 'on') redirect('/social-signup?error=consent');
+  // (2026-12-17 12차) 이용약관 · 개인정보 수집·이용 · 만 19세 이상을 각각 확인한다
+  if (['agreeTerms', 'agreePrivacy', 'agreeAge'].some((k) => data.get(k) !== 'on')) redirect('/social-signup?error=consent');
   if (!(await consumeIpRateLimit('social-signup', 5, 60, { failClosed: true })).ok) redirect('/social-signup?error=retry');
   let userId: string;
   try { userId = (await registerSocialDonor(pending, true)).id; }

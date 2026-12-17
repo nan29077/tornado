@@ -17,3 +17,14 @@ export function defaultBannerFor(creatorId: string): string {
   for (let i = 0; i < creatorId.length; i += 1) h = (h * 31 + creatorId.charCodeAt(i)) >>> 0;
   return DEFAULT_BANNERS[h % DEFAULT_BANNERS.length];
 }
+
+/**
+ * 화면 표시용 배너 경로 (2026-12-17 12차).
+ * 기본 배너 PNG(장당 530~600KB)와 같은 그림을 WebP(장당 60~150KB)로 함께 둔다.
+ * 저장 값·검증 규칙(`/banners/이름.png`)은 그대로 두고 화면에 그릴 때만 WebP 로 바꾼다.
+ */
+const BUILTIN_BANNER_PNG = /^\/banners\/(donaido-(?:live-)?banner-0[1-5](?:-v2)?)\.png$/;
+export function bannerDisplaySrc(url: string): string {
+  const m = BUILTIN_BANNER_PNG.exec(url);
+  return m ? `/banners/${m[1]}.webp` : url;
+}

@@ -4,6 +4,10 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { cx } from '@/components/ui';
 import type { ShopActionState } from '@/app/actions/shop';
+import { useKeepFormValuesOnError } from '@/components/ui/keep-form-values';
+
+/** 실패 응답이면 입력값을 되살린다 (keep-form-values) */
+const isFailed = (s: { ok: boolean; message?: string }) => !s.ok && Boolean(s.message);
 
 type Action = (prev: ShopActionState, fd: FormData) => Promise<ShopActionState>;
 
@@ -18,6 +22,7 @@ export function ShopActionForm({
   confirm,
   onDone,
   hideMessage = false,
+  onSubmitCheck,
 }: {
   action: Action;
   children: React.ReactNode | ((pending: boolean) => React.ReactNode);
@@ -25,10 +30,14 @@ export function ShopActionForm({
   confirm?: string;
   onDone?: (s: ShopActionState) => void;
   hideMessage?: boolean;
+  /** 제출 전에 화면에서 확인할 것이 있으면 false 를 돌려 제출을 멈춘다 (예: 옵션 미선택) */
+  onSubmitCheck?: () => boolean;
 }) {
   const router = useRouter();
   const [state, formAction, pending] = React.useActionState(action, { ok: false } as ShopActionState);
   const last = React.useRef<ShopActionState | null>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(formRef, state, isFailed);
 
   React.useEffect(() => {
     if (state === last.current || (!state.message && !state.redirectTo && !state.ok)) return;
@@ -40,9 +49,14 @@ export function ShopActionForm({
 
   return (
     <form
+      ref={formRef}
       action={formAction}
       className={className}
       onSubmit={(e) => {
+        if (onSubmitCheck && !onSubmitCheck()) {
+          e.preventDefault();
+          return;
+        }
         if (confirm && !window.confirm(confirm)) e.preventDefault();
       }}
     >

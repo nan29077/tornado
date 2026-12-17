@@ -14,6 +14,7 @@ import { donateToVideo } from '@/server/services/shop/video-donation';
 import { getStickerForVideo, recordStickerClick, type VideoStickerView } from '@/server/services/shop/video-products';
 import { addToCart, confirmOrder, placeOrder, removeCartItems, requestClaim, updateCartQuantity } from '@/server/services/shop/orders';
 import { deleteMemberAddress, saveMemberAddress, setDefaultAddress, openAddress, type AddressInput } from '@/server/services/shop/address';
+import { attributeFanByCreatorCode, attributeFanToCreator } from '@/server/services/creator-fans';
 
 export interface ShopActionState {
   ok: boolean;
@@ -59,6 +60,7 @@ export async function toggleFollowAction(_p: ShopActionState, fd: FormData): Pro
     const creatorId = str(fd, 'creatorId');
     const on = str(fd, 'on') === '1';
     await setFollow(user.id, creatorId, on);
+    if (on) await attributeFanToCreator(user.id, creatorId);
     revalidatePath('/my/following');
     return on ? '구독했습니다. 새 영상·방송 소식을 알려 드릴게요.' : '구독을 해지했습니다.';
   });
@@ -95,6 +97,7 @@ export async function donateVideoAction(_p: ShopActionState, fd: FormData): Prom
       },
     );
     if (!r.ok) throw new Error(r.message);
+    await attributeFanToCreator(user.id, str(fd, 'creatorId'));
     return { ok: true, message: `${r.message} (거래번호 ${r.transactionNo ?? '-'})` };
   });
 }
@@ -121,6 +124,7 @@ export async function donateCardAction(_p: ShopActionState, fd: FormData): Promi
       },
     );
     if (!r.ok) throw new Error(r.message);
+    await attributeFanToCreator(user.id, str(fd, 'creatorId'));
     return { ok: true, message: `${r.message} (거래번호 ${r.transactionNo ?? '-'})` };
   });
 }
@@ -185,6 +189,7 @@ export async function checkoutAction(_p: ShopActionState, fd: FormData): Promise
     if (!r.ok) throw new Error(r.message ?? '주문하지 못했습니다.');
     revalidatePath('/my/orders');
     const code = str(fd, 'shopCode');
+    if (code) await attributeFanByCreatorCode(user.id, code);
     return { ok: true, redirectTo: code ? `/c/${code}/orders?done=${encodeURIComponent(r.paymentNo ?? '')}` : `/my/orders?done=${encodeURIComponent(r.paymentNo ?? '')}` };
   });
 }

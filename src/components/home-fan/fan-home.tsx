@@ -280,11 +280,12 @@ export function FanHome({ data, loggedIn, voteSection }: { data: FanHomeData; lo
         </div>
         {/* 플랫폼별 (2026-11-17) */}
         <p className="mb-2 mt-4 text-[13px] font-extrabold text-ink-700">플랫폼별</p>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+        {/* (2026-12-17) 칸을 고정 7칸으로 나누면 "인스타그램" 이 "인스타…" 로 잘렸다. 글자 길이만큼 넓어지게 바꿨다 */}
+        <div className="flex flex-wrap gap-2">
           {VIDEO_PLATFORMS.map((p) => (
-            <Link key={p.slug} href={videosHref({ p: p.slug })} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-warm-200 bg-white px-1 text-center text-[12.5px] font-bold text-ink-700 hover:border-brand-300 hover:bg-brand-50">
+            <Link key={p.slug} href={videosHref({ p: p.slug })} className="flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-warm-200 bg-white px-3.5 text-center text-[12.5px] font-bold text-ink-700 hover:border-brand-300 hover:bg-brand-50">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: p.color }} aria-hidden />
-              <span className="truncate">{p.label}</span>
+              <span>{p.label}</span>
             </Link>
           ))}
         </div>

@@ -212,7 +212,7 @@ export function HeroSlider({ slides, label, autoRotate = true }: { slides: HeroS
                 aria-label={`${index + 1}번 배너 보기`}
                 aria-current={current === index ? 'true' : undefined}
                 onClick={() => move(index)}
-                className="grid h-9 place-items-center rounded px-1.5 first:pl-0 focus-visible:outline-2 focus-visible:outline-white"
+                className="grid h-9 min-w-8 place-items-center rounded px-2 first:pl-0 focus-visible:outline-2 focus-visible:outline-white"
               >
                 <span className={cx('h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none', current === index ? 'w-6 bg-amber-200' : 'w-2 bg-white/50')} />
               </button>

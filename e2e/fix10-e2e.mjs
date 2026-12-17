@@ -9,7 +9,7 @@
  *
  * 시드 DB 를 바꾼다(샵 설정 · 크리에이터 정지 등). 전체 실행기는 이 스크립트 앞에서 재시드한다.
  */
-import { ACCOUNTS, BASE, bodyText, createReporter, gotoReady, launch, login, loginAdmin, loginCreator } from './_helpers.mjs';
+import { ACCOUNTS, BASE, bodyText, createReporter, gotoReady, launch, login, loginAdmin, loginCreator, pickFirstOption } from './_helpers.mjs';
 
 const r = createReporter('10차 수정 화면 검증');
 const b = await launch();
@@ -190,6 +190,7 @@ try {
     r.ok('정지 예정 샵에 판매 상품이 있다', Boolean(productHref), productHref ?? '');
     if (productHref) {
       await gotoReady(d, `${BASE}${productHref}`);
+      await pickFirstOption(d);
       await d.locator('button[name=buyNow][value="0"]').click();
       await d.waitForTimeout(2000);
       r.ok('정지 전: 장바구니에 담긴다', (await bodyText(d)).includes('장바구니에 담았습니다'));

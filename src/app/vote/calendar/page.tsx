@@ -10,7 +10,7 @@ import { toKst } from '@/lib/datetime';
 import { ANNIVERSARY_KIND_LABEL, monthAnniversaries } from '@/server/services/vote/anniversary';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '기념일 캘린더 | 도네이도 팬투표' };
+export const metadata: Metadata = { title: '기념일 캘린더 | 팬투표' };
 
 /** 크리에이터 기념일 캘린더 (2026-11-18) — 생일 · 데뷔일 */
 export default async function VoteCalendarPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {

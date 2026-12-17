@@ -67,6 +67,21 @@ export function DonationLookupSheet({ open, onClose }: { open: boolean; onClose:
     };
   }, [open]);
 
+  /*
+   * 포커스 (2026-12-17 12차): 열리면 시트 안으로 옮기고, 닫히면 시트를 연 버튼으로 돌려준다.
+   * 화면 읽기 프로그램·키보드 사용자는 시트가 열린 것을 알 수 없었다.
+   */
+  const sheetRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const timer = window.setTimeout(() => sheetRef.current?.focus({ preventScroll: true }), 50);
+    return () => {
+      window.clearTimeout(timer);
+      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -80,6 +95,7 @@ export function DonationLookupSheet({ open, onClose }: { open: boolean; onClose:
     <div
       className={cx('fixed inset-0 z-50', open ? '' : 'pointer-events-none invisible')}
       aria-hidden={!open}
+      inert={!open}
     >
       {/* 배경 */}
       <button
@@ -94,12 +110,14 @@ export function DonationLookupSheet({ open, onClose }: { open: boolean; onClose:
 
       {/* 시트 */}
       <div
+        ref={sheetRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="후원확인"
         className={cx(
           'absolute inset-x-0 bottom-0 mx-auto flex h-[72dvh] max-h-[720px] w-full max-w-[640px] flex-col',
-          'rounded-t-[28px] bg-white shadow-[0_-18px_60px_rgba(23,22,26,0.28)] transition-transform duration-300 ease-out',
+          'rounded-t-[28px] bg-white outline-none shadow-[0_-18px_60px_rgba(23,22,26,0.28)] transition-transform duration-300 ease-out',
           open ? 'translate-y-0' : 'translate-y-full',
         )}
       >

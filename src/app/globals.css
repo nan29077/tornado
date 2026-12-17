@@ -1466,3 +1466,32 @@ a {
     transition: none;
   }
 }
+
+/* 본문 바로가기 (2026-12-17 12차). 키보드 Tab 으로 처음 들어오면 화면 왼쪽 위에 나타난다. */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -64px;
+  z-index: 100;
+  border-radius: 12px;
+  background: #17161a;
+  color: #fff;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+/*
+ * 체크박스·라디오 기본 크기 (2026-12-17 12차).
+ * 브라우저 기본값(13px)은 휴대폰에서 누르기 어렵다. :where 로 우선순위를 0 으로 두어,
+ * 크기를 직접 준 곳(h-4 w-4 등)과 숨김 처리(sr-only, 스위치)는 그대로 따른다.
+ */
+:where(input[type='checkbox'], input[type='radio']) {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: #c98a07;
+}

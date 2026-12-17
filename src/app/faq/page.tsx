@@ -8,7 +8,7 @@ import { prisma } from '@/server/db';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '자주 묻는 질문 | 도네이도',
+  title: '자주 묻는 질문',
   description: '문자후원 이용, 계좌 등록, 한도, 환불, 방송 노출에 대해 자주 묻는 질문을 모았습니다.',
 };
 
@@ -30,7 +30,7 @@ export default async function FaqPage() {
   }
 
   return (
-    <PublicShell aside={<FaqAside categories={groups.map((g) => ({ name: g.category, count: g.items.length }))} />}>
+    <PublicShell>
       <PageHeader
         eyebrow="FAQ"
         title="자주 묻는 질문"
@@ -84,37 +84,3 @@ export default async function FaqPage() {
   );
 }
 
-function FaqAside({ categories }: { categories: Array<{ name: string; count: number }> }) {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>분류</CardTitle>
-        <ul className="mt-3 space-y-1.5">
-          {categories.map((c) => (
-            <li key={c.name}>
-              <a
-                href={`#faq-${encodeURIComponent(c.name)}`}
-                className="flex items-center justify-between rounded-lg px-2 py-1.5 text-[13px] font-semibold text-ink-500 hover:bg-ink-50 hover:text-ink-900"
-              >
-                <span>{c.name}</span>
-                <span className="text-[12px] text-ink-300">{c.count}</span>
-              </a>
-            </li>
-          ))}
-          {categories.length === 0 ? <li className="text-[13px] text-ink-400">준비 중입니다.</li> : null}
-        </ul>
-      </Card>
-      <Card>
-        <CardTitle>바로가기</CardTitle>
-        <div className="mt-3 space-y-2">
-          <LinkButton href="/how-it-works" variant="secondary" size="md" className="w-full">
-            이용방법 안내
-          </LinkButton>
-          <LinkButton href="/notice" variant="secondary" size="md" className="w-full">
-            공지사항
-          </LinkButton>
-        </div>
-      </Card>
-    </div>
-  );
-}

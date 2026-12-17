@@ -46,7 +46,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <PublicShell
       home
-      aside={<HomeAside />}
       headerExtra={tab === 'fan' ? (
         <Suspense fallback={null}>
           <FanHeaderWatchingLoader viewerId={viewer?.id ?? null} />
@@ -385,35 +384,3 @@ function Guard({ label, value, note }: { label: string; value: string; note?: st
   );
 }
 
-function HomeAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>도네이도는</CardTitle>
-        <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
-          문자 한 통으로 크리에이터를 응원하는 후원 플랫폼입니다. 결제가 완료된 후원만 방송에 표시되며, 모든 거래는
-          거래번호로 추적됩니다.
-        </p>
-      </Card>
-      <Card>
-        <CardTitle>라이브 후원 예시</CardTitle>
-        <div className="mt-3 space-y-2">
-          {[
-            { name: '홍*동', amount: '3,000원', msg: '오늘 방송 재미있어요!' },
-            { name: '김*수', amount: '3,000원', msg: '항상 응원합니다' },
-            { name: '이*리', amount: '5,000원', msg: '감기 조심하세요' },
-          ].map((d) => (
-            <div key={d.name} className="rounded-xl border border-ink-100 px-3 py-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[12.5px] font-bold text-ink-900">{d.name}</span>
-                <span className="text-[12.5px] font-extrabold text-brand-700">{d.amount}</span>
-              </div>
-              <p className="mt-1 text-[12px] text-ink-500">{d.msg}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-[11px] text-ink-300">화면 이해를 돕기 위한 예시입니다.</p>
-      </Card>
-    </div>
-  );
-}

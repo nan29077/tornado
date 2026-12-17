@@ -186,3 +186,15 @@ export async function assertServerUp() {
     process.exit(2);
   }
 }
+
+/**
+ * 상품 옵션 고르기 (2026-12-17 12차).
+ * 옵션이 여러 개인 상품은 이제 처음에 아무 옵션도 골라져 있지 않다([옵션을 선택하세요]).
+ * 담기 전에 살 수 있는 첫 옵션을 고른다. 옵션을 고를 필요가 없는 상품이면 아무것도 하지 않는다.
+ */
+export async function pickFirstOption(scope) {
+  const sel = scope.locator('select:has(option[value=""][disabled])');
+  if (!(await sel.count())) return;
+  const value = await sel.first().locator('option:not([disabled])').first().getAttribute('value');
+  if (value) await sel.first().selectOption(value);
+}

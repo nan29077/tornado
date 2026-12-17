@@ -11,7 +11,7 @@ import { getTalkConfig } from '@/server/services/engagement/config';
 import { dispatchDueTalkNotifications, getComposerState, getFanThread, getSubscriptionStatus, markFanRead } from '@/server/services/talk/talk';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '팬챗방 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '팬챗방', robots: { index: false, follow: false } };
 
 /** 구독자 팬챗방 (버블형). 구독 중이 아니면 샵 [팬챗] 탭으로 돌려보낸다 */
 export default async function CreatorTalkRoomPage({ params }: { params: Promise<{ code: string }> }) {

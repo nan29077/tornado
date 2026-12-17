@@ -6,14 +6,33 @@ import { UserPlus } from '@/components/brand/icons';
 import { Button, Field, Input, Notice, Checkbox } from '@/components/ui';
 import { signupDonor, type SignupFormState } from '@/app/actions/auth';
 import { GeneratedAvatar } from '@/components/profile/generated-avatar';
+import { useKeepFormValuesOnError } from '@/components/ui/keep-form-values';
 
 const initial: SignupFormState = { ok: false };
 
+/**
+ * 가입 동의 (2026-12-17 12차): 이용약관 · 개인정보 수집·이용 · 만 19세 이상을 각각 받는다.
+ * 예전에는 체크박스 하나에 약관과 개인정보처리방침을 묶고, 연령은 안내 문구뿐이었다.
+ * [전체 동의] 는 편의 기능이고, 서버는 세 항목을 각각 확인한다.
+ */
+const CONSENTS = [
+  { name: 'agreeTerms', label: <><Link href="/terms" target="_blank" className="font-semibold text-brand-700 underline-offset-2 hover:underline">이용약관</Link>에 동의합니다. (필수)</> },
+  { name: 'agreePrivacy', label: <><Link href="/privacy" target="_blank" className="font-semibold text-brand-700 underline-offset-2 hover:underline">개인정보 수집·이용</Link>에 동의합니다. (필수)</> },
+  { name: 'agreeAge', label: <>만 19세 이상입니다. (필수)</> },
+] as const;
+type ConsentName = (typeof CONSENTS)[number]['name'];
+const isFailed = (st: SignupFormState) => !st.ok && Boolean(st.message);
+
 export function SignupForm({ nextPath }: { nextPath?: string } = {}) {
   const [state, formAction, pending] = React.useActionState(signupDonor, initial);
+  const [agreed, setAgreed] = React.useState<Record<ConsentName, boolean>>({ agreeTerms: false, agreePrivacy: false, agreeAge: false });
+  const all = CONSENTS.every((c) => agreed[c.name]);
+  // 오류로 돌아왔을 때 React 가 체크박스 화면 값을 지워 화면 상태(agreed)와 어긋나지 않게 되살린다
+  const formRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(formRef, state, isFailed);
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form ref={formRef} action={formAction} className="space-y-4">
       {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
       <div className="overflow-hidden rounded-2xl border border-brand-200 bg-brand-50/70 p-4">
         <div className="flex items-center justify-between gap-3">
@@ -55,21 +74,26 @@ export function SignupForm({ nextPath }: { nextPath?: string } = {}) {
 
       <div className="rounded-xl border border-ink-200 px-3 py-1">
         <Checkbox
-          name="agreeTerms"
-          label={
-            <span>
-              <Link href="/terms" className="font-semibold text-brand-700">
-                이용약관
-              </Link>
-              과{' '}
-              <Link href="/privacy" className="font-semibold text-brand-700">
-                개인정보처리방침
-              </Link>
-              에 동의합니다. (필수)
-            </span>
-          }
-          description="만 19세 이상만 가입할 수 있습니다."
+          checked={all}
+          onChange={(e) => {
+            const v = e.currentTarget.checked;
+            setAgreed({ agreeTerms: v, agreePrivacy: v, agreeAge: v });
+          }}
+          label={<span className="font-extrabold">전체 동의</span>}
+          className="border-b border-ink-100"
         />
+        {CONSENTS.map((c) => (
+          <Checkbox
+            key={c.name}
+            name={c.name}
+            checked={agreed[c.name]}
+            onChange={(e) => {
+              const v = e.currentTarget.checked;
+              setAgreed((prev) => ({ ...prev, [c.name]: v }));
+            }}
+            label={<span>{c.label}</span>}
+          />
+        ))}
       </div>
 
       {state.message ? <Notice tone="warning">{state.message}</Notice> : null}

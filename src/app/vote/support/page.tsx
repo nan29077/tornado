@@ -12,7 +12,7 @@ import { listSupports, SUPPORT_STATUS_LABEL } from '@/server/services/vote/suppo
 import { REWARD_TYPE_LABEL } from '@/server/services/vote/rewards';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '서포트 | 도네이도 팬투표' };
+export const metadata: Metadata = { title: '서포트 | 팬투표' };
 
 /** 서포트 목록 (2026-11-18) — 팬들이 팬투표권을 모아 크리에이터 광고를 연다 */
 export default async function SupportListPage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {

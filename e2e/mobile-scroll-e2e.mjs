@@ -117,6 +117,25 @@ try {
   await page.waitForTimeout(250);
   assert.equal(await broadcast.isVisible(), false, 'PC는 방송국 플로팅 버튼을 숨긴다');
   assert(await support.isVisible(), 'PC 문의 버튼 표시');
+
+  // (2026-12-17) PC 우측 메뉴는 스크롤 위치와 무관하게 같은 자리에 있어야 한다.
+  // 예전에는 메뉴 자체가 sticky + translateY(-50%) 라서 화면 끝까지 내리면 부모 바닥에 밀려 위로 올라갔다.
+  const railTops = await page.evaluate(async () => {
+    const railEl = document.querySelector('aside[aria-label="PC 메뉴"]');
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const tops = [];
+    for (const ratio of [0, 0.5, 0.9, 1]) {
+      window.scrollTo(0, Math.round(max * ratio));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      tops.push(Math.round(railEl.getBoundingClientRect().top));
+    }
+    window.scrollTo(0, 0);
+    return { tops, max, bottom: Math.round(railEl.getBoundingClientRect().bottom) };
+  });
+  assert(railTops.max > 900, '메인 화면이 스크롤될 만큼 길다');
+  assert(Math.max(...railTops.tops) - Math.min(...railTops.tops) <= 1, `PC 우측 메뉴가 스크롤 끝에서도 고정 (${railTops.tops.join(', ')})`);
+  assert(railTops.tops[0] >= 0 && railTops.bottom <= (await support.boundingBox()).y + 1, 'PC 우측 메뉴가 화면 안 · 문의 버튼 위');
+  console.log('PASS | PC 우측 메뉴 스크롤 끝까지 고정');
   assert.deepEqual(errors, [], '브라우저 런타임 오류 없음');
   console.log('PASS | PC 표시 · 브라우저 런타임 오류 0건');
 } finally {

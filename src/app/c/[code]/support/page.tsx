@@ -5,7 +5,7 @@ import { Notice } from '@/components/ui';
 import { loadCreatorDonateProfile } from '@/server/services/creator-donate-profile';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '문의하기 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '문의하기', robots: { index: false, follow: false } };
 
 /**
  * 후원 페이지 안의 문의 화면.

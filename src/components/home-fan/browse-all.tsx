@@ -78,7 +78,8 @@ export function BrowseAll({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2">
+      {/* (2026-12-17) 320px 폭에서 탭 3개 + 정렬이 한 줄에 안 들어가 화면이 8px 가로로 밀렸다 → 좁으면 정렬을 아래 줄로 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="둘러보기 종류" className="flex gap-1.5">
           {tabs.map((t) => (
             <button

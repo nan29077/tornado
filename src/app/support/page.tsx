@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
-import { ShieldAlert, Clock, FileText } from '@/components/brand/icons';
+import { ShieldAlert, Clock } from '@/components/brand/icons';
 import { PublicShell } from '@/components/layout/public-shell';
 import { PageHeader } from '@/components/public/page-header';
 import { SupportForm } from '@/components/public/support-form';
 import { BannerStrip } from '@/components/public/banner-strip';
-import { Card, CardTitle, Notice, LinkButton } from '@/components/ui';
+import { Card, CardTitle, Notice } from '@/components/ui';
 
 export const metadata: Metadata = {
-  title: '고객센터 | 도네이도',
+  title: '고객센터',
   description: '후원 취소·환불, 계좌 등록, 결제 오류, 방송 노출 문제를 접수합니다.',
 };
 
@@ -20,7 +20,7 @@ export default async function SupportPage({
   const tx = (sp.tx ?? '').slice(0, 64);
 
   return (
-    <PublicShell aside={<SupportAside />}>
+    <PublicShell>
       <PageHeader
         eyebrow="고객센터"
         title="문의 접수"
@@ -72,36 +72,3 @@ export default async function SupportPage({
   );
 }
 
-function SupportAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>자주 찾는 안내</CardTitle>
-        <div className="mt-3 space-y-2">
-          <LinkButton href="/how-it-works" variant="secondary" size="md" className="w-full">
-            이용방법
-          </LinkButton>
-          <LinkButton href="/faq" variant="secondary" size="md" className="w-full">
-            자주 묻는 질문
-          </LinkButton>
-          <LinkButton href="/my" variant="secondary" size="md" className="w-full">
-            내 후원 내역
-          </LinkButton>
-        </div>
-      </Card>
-      <Card>
-        <div className="flex gap-3">
-          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-ink-50 text-brand-700">
-            <FileText size={17} strokeWidth={1.7} />
-          </span>
-          <div>
-            <CardTitle>약관 확인</CardTitle>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
-              이용약관, 개인정보처리방침, 전자금융거래약관에서 권리와 절차를 확인할 수 있습니다.
-            </p>
-          </div>
-        </div>
-      </Card>
-    </div>
-  );
-}

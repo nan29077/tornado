@@ -9,7 +9,7 @@ import { authReturnPath } from '@/lib/auth-return-path';
 import { getSessionUser } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '회원가입 | 도네이도 샵', robots: { index: false, follow: false } };
+export const metadata = { title: '회원가입 | 샵', robots: { index: false, follow: false } };
 
 /**
  * 도네이도 샵 안의 회원가입 (2026-11-17).

@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   // 준비 중(DRAFT) 회차는 화면도 열리지 않으므로 탭 제목에도 이름을 싣지 않는다 (11차 P3)
   const r = await prisma.voteRound.findFirst({ where: { id: (await params).id, status: { not: 'DRAFT' } }, select: { title: true } });
-  return { title: r ? `${r.title} | 도네이도 팬투표` : '이벤트 | 도네이도 팬투표' };
+  return { title: r ? `${r.title} | 팬투표` : '이벤트 | 팬투표' };
 }
 
 /** 이벤트 팬투표 상세 (2026-11-18) — 후보 순위 · 팬투표 · 응원 · 결과 리포트 · 보상 */

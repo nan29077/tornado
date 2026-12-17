@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const s = await prisma.voteSupport.findUnique({ where: { id: (await params).id }, select: { title: true } });
-  return { title: s ? `${s.title} | 도네이도 서포트` : '서포트 | 도네이도' };
+  return { title: s ? `${s.title} | 서포트` : '서포트' };
 }
 
 export default async function SupportDetailPage({ params }: { params: Promise<{ id: string }> }) {

@@ -10,7 +10,7 @@ import { CopyButton } from '@/components/public/copy-button';
 import { WebDonationPanel } from '@/components/public/web-donation-panel';
 import { WebDonationPinPanel } from '@/components/public/web-donation-pin-panel';
 import { CreatorDonateShell } from '@/components/public/creator-donate-shell';
-import { defaultBannerFor } from '@/lib/banners';
+import { bannerDisplaySrc, defaultBannerFor } from '@/lib/banners';
 import { isShopBannerUrl } from '@/lib/shop-appearance';
 import { siteImageUrl } from '@/lib/site-images';
 import { getSiteImageSelection } from '@/server/services/site-images';
@@ -137,7 +137,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { code } = await params;
   const creator = await findCreator(code);
   if (!creator) {
-    return { title: '크리에이터를 찾을 수 없습니다 | 도네이도', robots: { index: false, follow: false } };
+    return { title: '크리에이터를 찾을 수 없습니다', robots: { index: false, follow: false } };
   }
   return {
     title: `${creator.displayName} 문자후원`,
@@ -314,7 +314,7 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
       <section className="relative mt-4 min-h-[250px] overflow-hidden rounded-[1.5rem] shadow-card sm:mt-5 sm:min-h-[320px] sm:rounded-[2rem]">
         {/* 크리에이터 배너 (미설정 시 기본 배너 5종 중 크리에이터별 고정 적용) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={bannerUrl} alt="" width={1774} height={887} fetchPriority="high" className={`pointer-events-none w-full object-cover ${brandedBanner ? 'relative aspect-[3/1] sm:absolute sm:inset-0 sm:h-full' : 'absolute inset-0 h-full'}`} style={{ objectPosition: brandedBanner ? 'right center' : 'center' }} />
+        <img src={bannerDisplaySrc(bannerUrl)} alt="" width={1774} height={887} fetchPriority="high" className={`pointer-events-none w-full object-cover ${brandedBanner ? 'relative aspect-[3/1] sm:absolute sm:inset-0 sm:h-full' : 'absolute inset-0 h-full'}`} style={{ objectPosition: brandedBanner ? 'right center' : 'center' }} />
         {/*
           대각선 그러데이션. 나눔플러스는 기관 테마색을 깔지만, 도네이도 브랜드는 노랑이라
           흰 글자를 얹으면 대비가 무너진다. 먹색을 주로 쓰고 끝자락에만 브랜드 색을 섞는다.

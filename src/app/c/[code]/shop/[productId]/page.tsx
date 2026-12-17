@@ -12,7 +12,21 @@ import { env } from '@/lib/env';
 import { formatWon } from '@/lib/money';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '상품 | 도네이도 샵' };
+
+/**
+ * 탭 제목에 상품명을 넣는다 (2026-12-17 12차). 화면과 같은 조건(진열 중 · 열린 샵)일 때만 이름을 보여 준다.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ code: string; productId: string }> }) {
+  const { code, productId } = await params;
+  try {
+    const shop = await prisma.creatorProfile.findUnique({ where: { code }, select: { id: true, displayName: true } });
+    const product = shop ? await getShopProduct(shop.id, productId) : null;
+    if (shop && product) return { title: `${product.name} | ${shop.displayName} 샵` };
+  } catch {
+    /* 제목은 부가 정보라 실패해도 화면은 그린다 */
+  }
+  return { title: '상품 | 샵' };
+}
 
 /**
  * 도네이도 샵 상품 상세.

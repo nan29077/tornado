@@ -24,7 +24,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
   const c = await prisma.creatorProfile.findFirst({ where: { code: (await params).code.toUpperCase(), ...OPEN_CREATOR_WHERE }, select: { displayName: true } });
-  return { title: c ? `${c.displayName} 팬투표 | 도네이도` : '팬투표 | 도네이도' };
+  return { title: c ? `${c.displayName} 팬투표` : '팬투표' };
 }
 
 /** 크리에이터 팬투표 페이지 (2026-11-18) — 순위 · 팬투표 · 응원 · 이달의 팬 · 서포트 · 보상 · 기념일 */

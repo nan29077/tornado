@@ -12,7 +12,7 @@ import { GRANT_STATUS_LABEL, listRewardGrants, listRewardPolicies, REWARD_TYPE_L
 import { ensureRecentFinalized } from '@/server/services/vote/ranking';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '팬투표 보상 | 도네이도' };
+export const metadata: Metadata = { title: '팬투표 보상' };
 
 const PERIOD_LABEL: Record<string, string> = { DAY: '일간', WEEK: '주간', MONTH: '월간' };
 

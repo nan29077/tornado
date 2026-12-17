@@ -11,7 +11,6 @@ import { getSiteImageSelection } from '@/server/services/site-images';
 import { isSiteImageSelection } from '@/lib/site-images';
 import { shopMarginImageUrl } from '@/lib/shop-appearance';
 import { isOwnUploadUrl } from '@/server/uploads';
-import { attributeFanByCreatorCode } from '@/server/services/creator-fans';
 import { SOCIAL_PROVIDERS, socialProviderStatus, SOCIAL_LABEL } from '@/server/adapters/social';
 
 /**
@@ -155,15 +154,10 @@ export async function CreatorDonateShell({
   const [viewer, margin] = await Promise.all([getSessionUser(), getSiteImageSelection('margin')]);
   const base = `/c/${creator.code}`;
 
-  /**
-   * 팬 귀속.
-   *
-   * "이 크리에이터의 후원 페이지로 로그인한 후원자는 그 크리에이터에게 귀속된다"는 규칙을
-   * 여기 한 곳에서 처리한다. 로그인 경로가 카카오·네이버·이메일·테스트로 갈라져 있어
-   * 경로마다 붙이면 반드시 하나를 빠뜨린다. 셸은 후원 페이지 전 화면이 지나가는 길목이다.
-   * 이미 귀속된 계정은 첫 UPDATE 에서 0건으로 끝나므로 추가 비용이 거의 없다.
+  /*
+   * 팬 귀속은 화면을 여는 것만으로 하지 않는다 (2026-12-17 12차).
+   * 샵에서의 로그인·가입·구독·후원·주문·팬챗 구독 때 한다 — services/creator-fans 참고.
    */
-  if (viewer) await attributeFanByCreatorCode(viewer.id, creator.code);
   const loginPath = `${base}/login`;
   const unread = viewer ? await unreadNotificationCount(viewer.id) : 0;
   const cartCount = viewer ? await prisma.cartItem.count({ where: { userId: viewer.id } }).catch(() => 0) : 0;
@@ -308,19 +302,19 @@ export async function CreatorDonateShell({
               ) : null}
 
               {/* 푸터 링크도 전부 후원 페이지 안쪽이다. */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-warm-300/60 pt-3 text-[12px] font-semibold text-ink-400">
-                <Link href={`${base}/how-it-works`} className="transition-colors hover:text-ink-900">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-warm-300/60 pt-2 text-[12.5px] font-semibold text-ink-400">
+                <Link href={`${base}/how-it-works`} className="inline-flex min-h-10 items-center transition-colors hover:text-ink-900">
                   이용방법
                 </Link>
-                <Link href={`${base}/support`} className="transition-colors hover:text-ink-900">
+                <Link href={`${base}/support`} className="inline-flex min-h-10 items-center transition-colors hover:text-ink-900">
                   문의하기
                 </Link>
                 {viewer ? (
-                  <LogoutForm next={base} className="text-[12px] font-semibold text-ink-400 transition-colors hover:text-ink-900">
+                  <LogoutForm next={base} className="inline-flex min-h-10 items-center text-[12.5px] font-semibold text-ink-400 transition-colors hover:text-ink-900">
                     로그아웃
                   </LogoutForm>
                 ) : (
-                  <Link href={loginPath} className="transition-colors hover:text-ink-900">
+                  <Link href={loginPath} className="inline-flex min-h-10 items-center transition-colors hover:text-ink-900">
                     로그인
                   </Link>
                 )}

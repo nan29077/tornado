@@ -20,7 +20,7 @@ import { formatKst } from '@/lib/datetime';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '관리자 초대 | 도네이도',
+  title: '관리자 초대',
   robots: { index: false, follow: false },
 };
 

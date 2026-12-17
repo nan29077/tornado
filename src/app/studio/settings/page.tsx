@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Camera, Music2, Radio, ThumbsUp, Video } from '@/components/brand/icons';
 import { Badge, Card, DataRow, Field, Input, Notice, SectionTitle, Textarea, cx } from '@/components/ui';
-import { DEFAULT_BANNERS, defaultBannerFor } from '@/lib/banners';
+import { DEFAULT_BANNERS, bannerDisplaySrc, defaultBannerFor } from '@/lib/banners';
 import { siteImageUrl } from '@/lib/site-images';
 import { PageHeader } from '@/components/layout/console-shell';
 import { ActionForm } from '@/components/studio/action-form';
@@ -371,7 +371,7 @@ export default async function StudioSettingsPage({
                     <input type="radio" name="bannerPreset" value="" defaultChecked={!creator.bannerUrl} className="peer sr-only" />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={(siteBanner && siteImageUrl('banner', siteBanner)) || defaultBannerFor(creator.id)}
+                      src={bannerDisplaySrc((siteBanner && siteImageUrl('banner', siteBanner)) || defaultBannerFor(creator.id))}
                       alt="공용 기본 배너"
                       className="h-16 w-full rounded-xl border-2 border-transparent object-cover peer-checked:border-brand-500 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500"
                     />

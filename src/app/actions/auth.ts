@@ -11,6 +11,7 @@ import { consumeIpRateLimit, clientIpFromHeaders } from '@/server/rate-limit';
 import { activeSignupTerms, recordSignupConsents, SignupTermsMissingError } from '@/server/services/signup-consent';
 import { authReturnPath } from '@/lib/auth-return-path';
 import { ensureDonorPreviewSeed } from '@/server/services/donor-preview-seed';
+import { attributeFanFromReturnPath } from '@/server/services/creator-fans';
 
 /**
  * 후원자 회원가입.
@@ -39,15 +40,17 @@ const schema = z
       .max(72, '비밀번호는 72자 이내로 입력해 주세요.'),
     passwordConfirm: z.string(),
     agreeTerms: z.string().optional(),
+    agreePrivacy: z.string().optional(),
+    agreeAge: z.string().optional(),
   })
   .refine((v) => v.password === v.passwordConfirm, {
     message: '비밀번호가 서로 일치하지 않습니다.',
     path: ['passwordConfirm'],
   })
-  .refine((v) => v.agreeTerms === 'on', {
-    message: '이용약관과 개인정보처리방침에 동의해 주세요.',
-    path: ['agreeTerms'],
-  });
+  // (2026-12-17 12차) 동의는 항목별로 받는다
+  .refine((v) => v.agreeTerms === 'on', { message: '이용약관에 동의해 주세요.', path: ['agreeTerms'] })
+  .refine((v) => v.agreePrivacy === 'on', { message: '개인정보 수집·이용에 동의해 주세요.', path: ['agreePrivacy'] })
+  .refine((v) => v.agreeAge === 'on', { message: '만 19세 이상만 가입할 수 있어요.', path: ['agreeAge'] });
 
 export async function signupDonor(_prev: SignupFormState, formData: FormData): Promise<SignupFormState> {
   const raw = {
@@ -56,6 +59,8 @@ export async function signupDonor(_prev: SignupFormState, formData: FormData): P
     password: String(formData.get('password') ?? ''),
     passwordConfirm: String(formData.get('passwordConfirm') ?? ''),
     agreeTerms: formData.get('agreeTerms') ? 'on' : undefined,
+    agreePrivacy: formData.get('agreePrivacy') ? 'on' : undefined,
+    agreeAge: formData.get('agreeAge') ? 'on' : undefined,
   };
   const values = { email: raw.email.trim(), name: raw.name.trim() };
 
@@ -100,8 +105,10 @@ export async function signupDonor(_prev: SignupFormState, formData: FormData): P
   await createSession(userId);
 
   // 도네이도 샵(/c/코드/signup)에서 가입하면 그 샵으로 돌아간다. 같은 계정이므로 다른 샵도 바로 이용할 수 있다.
-  // (유입 크리에이터 기록은 샵 화면 셸이 한 곳에서 처리한다 — creator-fans)
-  redirect(authReturnPath(formData.get('next'), '/my'));
+  // 샵에서 시작한 가입이면 그 크리에이터를 유입 크리에이터 · 팬으로 기록한다 (creator-fans)
+  const back = authReturnPath(formData.get('next'), '/my');
+  await attributeFanFromReturnPath(userId, back);
+  redirect(back);
 }
 
 /* ---------------------------------------------------------------------------
@@ -167,5 +174,8 @@ export async function testLogin(_prev: TestLoginState, formData: FormData): Prom
 
   if (key === 'donor' && user.role !== 'DONOR') return { message: '테스트 후원자 계정의 역할을 확인해 주세요.' };
   await createSession(user.id);
-  redirect(key === 'donor' ? authReturnPath(formData.get('next'), account.redirect) : account.redirect);
+  if (key !== 'donor') redirect(account.redirect);
+  const back = authReturnPath(formData.get('next'), account.redirect);
+  await attributeFanFromReturnPath(user.id, back);
+  redirect(back);
 }

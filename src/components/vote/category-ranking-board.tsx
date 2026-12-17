@@ -16,8 +16,9 @@ import { getCategoryLeaders, type CategoryLeaders } from '@/server/services/vote
  */
 export async function CategoryRankingBoard({ vote, perCategory = 3, maxCategories = 9 }: { vote: VoteContext | null; perCategory?: number; maxCategories?: number }) {
   const tabs = [
-    { key: 'week' as const, label: '주간' },
+    // (2026-12-17) 순서는 다른 랭킹과 같게(실시간 · 주간 · 월간), 처음 여는 탭은 지금처럼 주간
     { key: 'live' as const, label: '실시간' },
+    { key: 'week' as const, label: '주간' },
     { key: 'month' as const, label: '월간' },
   ];
   const lists = await Promise.all(tabs.map((t) => getCategoryLeaders(t.key, { perCategory, maxCategories }).catch(() => [] as CategoryLeaders[])));
@@ -34,6 +35,7 @@ export async function CategoryRankingBoard({ vote, perCategory = 3, maxCategorie
         </div>
       </div>
       <VoteHomeTabs
+        defaultKey="week"
         tabs={tabs.map((t, i) => ({
           key: t.key,
           label: t.label,

@@ -12,7 +12,7 @@ import { getCreatorEngagement, getTalkConfig } from '@/server/services/engagemen
 import { getSlots, sessionAvailability } from '@/server/services/talk/sessions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '1:1 채팅 예약 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '1:1 채팅 예약', robots: { index: false, follow: false } };
 
 /** 1:1 채팅 일정표 · 신청. 전역 스위치가 꺼져 있거나 크리에이터가 받지 않으면 샵으로 돌려보낸다 */
 export default async function TalkBookPage({ params }: { params: Promise<{ code: string }> }) {

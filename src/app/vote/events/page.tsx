@@ -11,7 +11,7 @@ import { listEventRounds, ROUND_KIND_LABEL } from '@/server/services/vote/rounds
 import { ensureDemoData } from '@/server/services/demo-data';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: '이벤트 팬투표 | 도네이도' };
+export const metadata: Metadata = { title: '이벤트 팬투표' };
 
 /** 팬투표 이벤트 (2026-11-18) — 주제별 · 시즌 이벤트와 왕중왕전. 진행 · 예정 · 종료(결과 리포트) */
 export default async function VoteEventsPage() {

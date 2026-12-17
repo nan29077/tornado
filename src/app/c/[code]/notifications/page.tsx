@@ -10,7 +10,7 @@ import { markCreatorPageNotificationsRead } from '@/app/actions/creator-page-not
 import { formatKst } from '@/lib/datetime';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '알림 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '알림', robots: { index: false, follow: false } };
 
 /**
  * 후원 페이지 알림함.

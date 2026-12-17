@@ -148,9 +148,12 @@ export async function OnboardingChecklist({ creatorId }: { creatorId: string }) 
   return (
     <Card padded={false}>
       <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-4 py-3">
-        <p className="flex items-center gap-2 text-[13px] font-bold text-ink-900">
-          <ListChecks size={17} strokeWidth={1.7} className="text-brand-700" />
-          방송 시작 준비
+        {/* (2026-12-17) 모바일에서 제목이 두 줄로 꺾이지 않게, 좁은 화면은 안내문을 제목 아래 줄로 내린다 */}
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-bold text-ink-900">
+          <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <ListChecks size={17} strokeWidth={1.7} className="text-brand-700" />
+            방송 시작 준비
+          </span>
           <span className="text-[11.5px] font-medium text-ink-400">
             남은 항목을 마치면 이 카드는 사라집니다
           </span>

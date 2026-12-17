@@ -3,6 +3,10 @@
 import * as React from 'react';
 import { Button, Notice, cx } from '@/components/ui';
 import { initialAdminState, type AdminActionState } from './state';
+import { useKeepFormValuesOnError } from '@/components/ui/keep-form-values';
+
+/** 실패 응답이면 입력값을 되살린다 (keep-form-values) */
+const isFailed = (s: { ok: boolean; message?: string }) => !s.ok && Boolean(s.message);
 
 /**
  * 관리자 화면 공용 액션 폼.
@@ -46,10 +50,13 @@ export function ActionForm({
   compact?: boolean;
 }) {
   const [state, formAction, pending] = React.useActionState(action, initialAdminState);
+  const keepRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(keepRef, state, isFailed);
   const locked = Boolean(disabled || disabledReason);
 
   return (
     <form
+      ref={keepRef}
       action={formAction}
       onSubmit={
         confirm
@@ -170,6 +177,8 @@ export function DatalistActionForm({
   disabled?: boolean;
 }) {
   const [state, formAction, pending] = React.useActionState(action, initialAdminState);
+  const keepRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(keepRef, state, isFailed);
   const [label, setLabel] = React.useState('');
 
   const byLabel = React.useMemo(() => new Map(options.map((o) => [o.label, o.value])), [options]);
@@ -178,6 +187,7 @@ export function DatalistActionForm({
 
   return (
     <form
+      ref={keepRef}
       action={formAction}
       onSubmit={(e) => {
         if (!matched) {
@@ -266,10 +276,13 @@ export function SelectActionForm({
   ariaLabel?: string;
 }) {
   const [state, formAction, pending] = React.useActionState(action, initialAdminState);
+  const keepRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(keepRef, state, isFailed);
   const locked = Boolean(disabled || disabledReason);
 
   return (
     <form
+      ref={keepRef}
       action={formAction}
       onSubmit={
         confirm
@@ -337,9 +350,12 @@ export function ActionFormWithDetail({
   confirm?: string;
 }) {
   const [state, formAction, pending] = React.useActionState(action, initialAdminState);
+  const keepRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(keepRef, state, isFailed);
 
   return (
     <form
+      ref={keepRef}
       action={formAction}
       onSubmit={
         confirm
@@ -399,10 +415,13 @@ export function BulkActionForm({
   emptyLabel?: string;
 }) {
   const [state, formAction, pending] = React.useActionState(action, initialAdminState);
+  const keepRef = React.useRef<HTMLFormElement>(null);
+  useKeepFormValuesOnError(keepRef, state, isFailed);
   const entries = Object.entries(state.detail ?? {});
 
   return (
     <form
+      ref={keepRef}
       action={formAction}
       onSubmit={
         confirm

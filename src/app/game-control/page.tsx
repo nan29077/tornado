@@ -17,7 +17,7 @@ import { getSessionUser } from '@/server/auth';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '게임 조작창 | 도네이도',
+  title: '게임 조작창',
   robots: { index: false, follow: false },
 };
 

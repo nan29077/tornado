@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { MapPin } from '@/components/brand/icons';
+import { AddressSearchButton } from '@/components/shop/address-search-button';
 import { ShopActionForm } from '@/components/shop/shop-action-form';
 import { addressOpAction, saveAddressAction } from '@/app/actions/shop';
 import { getSessionUser } from '@/server/auth';
@@ -76,6 +77,9 @@ export default async function MyAddressesPage() {
                 우편번호 *
                 <input name="zipcode" required inputMode="numeric" maxLength={5} pattern="\d{5}" className={input} autoComplete="postal-code" />
               </label>
+            </div>
+            <div>
+              <AddressSearchButton />
             </div>
             <label className={label}>
               주소 *

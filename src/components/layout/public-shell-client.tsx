@@ -87,7 +87,6 @@ function isActive(pathname: string, href: string, my?: boolean) {
 
 export function PublicShellClient({
   children,
-  aside,
   home = false,
   leftPane,
   videoHubEnabled = false,
@@ -100,7 +99,6 @@ export function PublicShellClient({
   /** 헤더 가운데 영역 (메인 구독자 전용 탭의 시청 현황) */
   headerExtra?: React.ReactNode;
   children: React.ReactNode;
-  aside?: React.ReactNode;
   home?: boolean;
   /** PC(xl 이상) 왼쪽 여백의 영상 미리보기. */
   leftPane?: React.ReactNode;
@@ -124,8 +122,38 @@ export function PublicShellClient({
     setLookupOpen(true);
   }, []);
 
+  /*
+   * 모바일 메뉴(햄버거) 닫기 (2026-12-17 12차)
+   * - Esc · 메뉴 바깥 터치 · 다른 화면으로 이동하면 닫는다.
+   * - 메뉴는 상단 고정 헤더 안에 펼쳐지므로, 작은 화면에서는 메뉴 안에서 스크롤되게 높이를 제한한다(아래 클래스).
+   */
+  const headerRef = React.useRef<HTMLElement>(null);
+  // 다른 화면으로 옮기면 닫는다 (렌더 중 비교 — React 권장 방식, effect 에서 setState 하지 않는다)
+  const [menuPath, setMenuPath] = React.useState(pathname);
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setOpen(false);
+  }
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [open]);
+
   return (
     <div className="public-canvas min-h-dvh pb-20 lg:pb-0">
+      {/* 키보드 사용자를 위한 본문 바로가기. 왼쪽 영상 영역보다 먼저 와야 첫 Tab 에 잡힌다 */}
+      <a href="#main-content" className="skip-link">본문 바로가기</a>
       <CreatorDonateBackdrop preset={marginPreset} publicPage />
       {marginPreset === DEFAULT_SITE_IMAGE || marginPreset === CLASSIC_MARGIN_IMAGE ? (
         leftPane ? <div className="xl:hidden"><PublicMarginMascots home={home} /></div> : <PublicMarginMascots home={home} />
@@ -139,7 +167,7 @@ export function PublicShellClient({
           </div>
         ) : null}
         <div className="public-app-surface min-h-dvh w-full min-w-0 max-w-[var(--public-app-width)] shadow-[0_0_60px_rgba(74,49,25,0.12)]">
-      <header className="public-header sticky top-0 z-40 border-b backdrop-blur-xl">
+      <header ref={headerRef} className="public-header sticky top-0 z-40 border-b backdrop-blur-xl">
         <div className="grid h-[68px] w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-2 min-[360px]:px-3 sm:px-6">
           <Link href="/" aria-label="도네이도 홈" className="col-start-1 row-start-1 justify-self-start">
             <span className={headerExtra ? 'hidden min-[420px]:inline-flex' : 'inline-flex'}>
@@ -162,6 +190,7 @@ export function PublicShellClient({
               type="button"
               aria-label="메뉴"
               aria-expanded={open}
+              aria-controls="public-drawer-menu"
               onClick={() => setOpen((v) => !v)}
               className="grid h-10 w-10 place-items-center rounded-full border border-ink-200 bg-white text-ink-700 shadow-sm lg:hidden"
             >
@@ -171,7 +200,10 @@ export function PublicShellClient({
         </div>
 
         {open ? (
-          <div className="border-t border-ink-100 bg-white px-4 py-3 lg:hidden">
+          <div
+            id="public-drawer-menu"
+            className="max-h-[calc(100dvh-68px-4rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain border-t border-ink-100 bg-white px-4 py-3 lg:hidden"
+          >
             {[...nav, ...DRAWER_EXTRA].map((m) => {
               const DrawerIcon = m.icon;
               const drawerContent = (
@@ -236,16 +268,21 @@ export function PublicShellClient({
         ) : null}
       </header>
 
-      <main className="public-content px-4 py-5 sm:px-6 sm:py-7">{children}</main>
+      <main id="main-content" tabIndex={-1} className="public-content px-4 py-5 outline-none sm:px-6 sm:py-7">{children}</main>
 
       <Footer mockMode={mockMode} business={business} />
         </div>
 
         {/* PC 우측 메뉴: 화면 세로 중앙 근처에 붙는다.
             (2026-11-18) 오른쪽 아래 문의 버튼(바닥에서 24px + 52px)과 겹치지 않게 아래쪽 92px 를 비우고,
-            남은 영역(위 16px ~ 아래 92px)의 가운데에 둔다. 화면이 낮으면 메뉴 안에서 스크롤된다. */}
+            남은 영역(위 16px ~ 아래 92px)의 가운데에 둔다. 화면이 낮으면 메뉴 안에서 스크롤된다.
+            (2026-12-17) 예전에는 메뉴 자체를 sticky + translateY(-50%) 로 띄웠다. sticky 는 "옮기기 전" 상자가
+            부모 안에 있어야 하는데 그 상자가 화면 아래로 삐져나와 있어서, 스크롤이 끝에 닿으면 부모 바닥에 밀려
+            메뉴가 위로 올라갔다. 지금은 화면 높이만큼의 기둥(100dvh)을 sticky 로 붙이고 그 안에서 가운데 정렬한다.
+            기둥은 부모(최소 100dvh)보다 클 수 없어 스크롤 위치와 무관하게 항상 같은 자리에 있다. */}
+        <div className="pointer-events-none sticky top-0 hidden h-dvh w-[96px] shrink-0 flex-col justify-center self-start pb-[92px] pl-2 pt-4 lg:flex">
         <aside
-          className="sticky top-[calc(50%-38px)] hidden max-h-[calc(100dvh-108px)] w-[96px] shrink-0 -translate-y-1/2 self-start overflow-y-auto pl-2 lg:block"
+          className="pointer-events-auto max-h-full w-full overflow-y-auto overscroll-contain"
           aria-label="PC 메뉴"
         >
           <nav className="public-side-nav flex w-full flex-col items-center gap-0.5 rounded-[24px] border px-2 py-3 backdrop-blur-xl">
@@ -260,7 +297,7 @@ export function PublicShellClient({
               const Icon = item.icon;
               const active = isActive(pathname, item.href, item.my);
               const cls = cx(
-                'group flex w-full flex-col items-center gap-0.5 rounded-[14px] py-2 text-[9.5px] font-bold transition-all',
+                'group flex w-full flex-col items-center gap-0.5 rounded-[14px] py-[7px] text-[11px] font-bold leading-tight transition-all',
                 active ? 'bg-brand-50 text-brand-700 shadow-[inset_0_0_0_1px_rgba(237,166,0,0.14)]' : 'text-ink-400 hover:bg-ink-50 hover:text-ink-900',
               );
               const inner = (
@@ -310,15 +347,15 @@ export function PublicShellClient({
                     imageUrl={viewer.avatarUrl}
                     className="h-9 w-9"
                   />
-                  <span className="w-full truncate text-center text-[9px] font-bold text-ink-700">
+                  <span className="w-full truncate text-center text-[10.5px] font-bold leading-tight text-ink-700">
                     {viewer.name ?? viewer.email ?? '사용자'}
                   </span>
-                  <span className="text-[8px] font-semibold text-ink-300">{viewer.roleLabel}</span>
+                  <span className="text-[10px] font-semibold leading-tight text-ink-400">{viewer.roleLabel}</span>
                 </Link>
                 <form action="/api/auth/logout" method="post" className="w-full">
                   <button
                     type="submit"
-                    className="flex w-full flex-col items-center gap-0.5 rounded-[14px] py-2 text-[9.5px] font-bold text-ink-400 transition-colors hover:bg-ink-50 hover:text-ink-900"
+                    className="flex w-full flex-col items-center gap-0.5 rounded-[14px] py-[7px] text-[11px] font-bold leading-tight text-ink-400 transition-colors hover:bg-ink-50 hover:text-ink-900"
                   >
                     <LogOut size={17} strokeWidth={1.65} />
                     <span>로그아웃</span>
@@ -329,7 +366,7 @@ export function PublicShellClient({
               <Link
                 href="/login"
                 className={cx(
-                  'mt-1.5 flex w-full flex-col items-center gap-0.5 rounded-[14px] py-2 text-[9.5px] font-bold transition-all',
+                  'mt-1.5 flex w-full flex-col items-center gap-0.5 rounded-[14px] py-[7px] text-[11px] font-bold leading-tight transition-all',
                   isActive(pathname, '/login')
                     ? 'bg-brand-50 text-brand-700'
                     : 'text-ink-400 hover:bg-ink-50 hover:text-ink-900',
@@ -343,7 +380,7 @@ export function PublicShellClient({
               <Link
                 href="/signup"
                 className={cx(
-                  'flex w-full flex-col items-center gap-0.5 rounded-[14px] py-2 text-[9.5px] font-bold transition-all',
+                  'flex w-full flex-col items-center gap-0.5 rounded-[14px] py-[7px] text-[11px] font-bold leading-tight transition-all',
                   isActive(pathname, '/signup')
                     ? 'bg-brand-50 text-brand-700'
                     : 'text-ink-400 hover:bg-ink-50 hover:text-ink-900',
@@ -354,9 +391,10 @@ export function PublicShellClient({
               </Link>
             ) : null}
 
-            <p className="mt-2 text-[8px] font-extrabold tracking-[0.16em] text-ink-300">DONAIDO</p>
+            <p className="mt-2 text-[9px] font-extrabold tracking-[0.16em] text-ink-300" aria-hidden>DONAIDO</p>
           </nav>
         </aside>
+        </div>
       </div>
 
       <nav aria-label="하단 메뉴" className="public-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
@@ -402,8 +440,8 @@ export function PublicShellClient({
 function Footer({ mockMode, business }: { mockMode: boolean; business?: BusinessInfoData }) {
   return (
     <footer className="public-footer mt-10 border-t">
-      <div className="mx-auto w-full max-w-6xl px-4 py-8 text-[12px] leading-relaxed text-ink-400">
-        <div className="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-[13px] font-semibold text-ink-700">
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 text-[12px] leading-relaxed text-ink-400 max-lg:pr-[76px]">
+        <div className="mb-3 flex flex-wrap gap-x-4 text-[13px] font-semibold text-ink-700 [&>a]:inline-flex [&>a]:min-h-10 [&>a]:items-center">
           <Link href="/terms">이용약관</Link>
           <Link href="/privacy">개인정보처리방침</Link>
           <Link href="/terms/e-finance">전자금융거래약관</Link>

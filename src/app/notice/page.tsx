@@ -1,16 +1,15 @@
-import { isServiceInMockMode } from '@/server/service-mode';
 import type { Metadata } from 'next';
 import { Megaphone, Pin } from '@/components/brand/icons';
 import { PublicShell } from '@/components/layout/public-shell';
 import { PageHeader } from '@/components/public/page-header';
-import { Card, CardTitle, EmptyState, Badge, LinkButton } from '@/components/ui';
+import { Card, EmptyState, Badge } from '@/components/ui';
 import { formatKst } from '@/lib/datetime';
 import { prisma } from '@/server/db';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '공지사항 | 도네이도',
+  title: '공지사항',
   description: '도네이도 서비스 운영 공지와 점검, 정책 변경 안내를 확인하세요.',
 };
 
@@ -21,7 +20,7 @@ export default async function NoticePage() {
   });
 
   return (
-    <PublicShell aside={<NoticeAside />}>
+    <PublicShell>
       <PageHeader
         eyebrow="공지사항"
         title="서비스 안내"
@@ -56,29 +55,3 @@ export default async function NoticePage() {
   );
 }
 
-function NoticeAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      {isServiceInMockMode() ? (
-        <Card>
-          <CardTitle>운영 상태</CardTitle>
-          <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
-            도네이도는 현재 테스트(모의) 모드로, 실제 결제와 문자 발송은 이루어지지 않습니다. 화면에 보이는 결제·문자
-            관련 동작은 모의(mock) 처리입니다.
-          </p>
-        </Card>
-      ) : null}
-      <Card>
-        <CardTitle>바로가기</CardTitle>
-        <div className="mt-3 space-y-2">
-          <LinkButton href="/faq" variant="secondary" size="md" className="w-full">
-            자주 묻는 질문
-          </LinkButton>
-          <LinkButton href="/support" variant="secondary" size="md" className="w-full">
-            고객센터 문의
-          </LinkButton>
-        </div>
-      </Card>
-    </div>
-  );
-}

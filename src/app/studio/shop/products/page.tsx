@@ -56,7 +56,7 @@ export default async function StudioShopProductsPage({ searchParams }: { searchP
         <form className="mb-3 flex flex-wrap gap-2" action="/studio/shop/products">
           <input type="hidden" name="tab" value="catalog" />
           <Input name="q" defaultValue={q} placeholder="상품명 검색" className="max-w-[240px]" />
-          <select name="cat" defaultValue={cat} className="rounded-xl border border-ink-200 px-3 text-[13px]">
+          <select name="cat" aria-label="카테고리" defaultValue={cat} className="rounded-xl border border-ink-200 px-3 text-[13px]">
             <option value="">전체 카테고리</option>
             {PRODUCT_CATEGORIES.map((c) => (
               <option key={c}>{c}</option>

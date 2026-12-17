@@ -8,7 +8,7 @@ import { authReturnPath } from '@/lib/auth-return-path';
 import { isLocal } from '@/lib/env';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '후원자 로그인 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '후원자 로그인', robots: { index: false, follow: false } };
 
 export default async function DonorLoginPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ next?: string; error?: string }> }) {
   const creator = await loadCreatorDonateProfile((await params).code);

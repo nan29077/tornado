@@ -14,7 +14,7 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '회원가입 | 도네이도',
+  title: '회원가입',
   description: '도네이도 회원 한 번 가입으로 모든 크리에이터의 도네이도 샵을 이용하세요. 크리에이터 가입도 여기서 신청합니다.',
 };
 
@@ -31,7 +31,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   if (user) redirect(type === 'creator' && user.role === 'DONOR' ? '/my/creator' : user.role === 'ADMIN' ? '/admin' : user.role === 'CREATOR' ? '/studio' : '/my');
 
   return (
-    <PublicShell aside={<SignupAside />}>
+    <PublicShell>
       <PageHeader
         eyebrow="회원가입"
         title={type === 'creator' ? '크리에이터 가입' : '도네이도 회원가입'}
@@ -103,27 +103,3 @@ function TypeTab({ href, active, icon, label }: { href: string; active: boolean;
   );
 }
 
-function SignupAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>회원이 되면</CardTitle>
-        <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-ink-500">
-          <li>모든 크리에이터의 도네이도 샵을 추가 가입 없이 이용</li>
-          <li>영상 후원과 상품 구매</li>
-          <li>구독한 크리에이터의 새 영상·방송 알림</li>
-          <li>후원·주문·배송 내역 한곳에서 확인</li>
-          <li>후원 한도와 크리에이터별 차단 설정</li>
-        </ul>
-      </Card>
-      <Card>
-        <CardTitle>크리에이터 심사 기준</CardTitle>
-        <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-ink-500">
-          <li>실제 운영 중인 채널인지 확인</li>
-          <li>불법·성인·도박 콘텐츠 여부</li>
-          <li>본인 확인 및 정산 정보 일치</li>
-        </ul>
-      </Card>
-    </div>
-  );
-}

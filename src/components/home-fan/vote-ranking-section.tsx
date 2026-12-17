@@ -10,7 +10,7 @@ import { ensureDemoData } from '@/server/services/demo-data';
 
 /**
  * 메인 [구독자 전용] — 크리에이터 팬투표 랭킹 섹션 (2026-11-17)
- * 실시간 / 주간 / 월간 / 왕중왕 탭, 1~3위 시상대 + 4~10위 목록, 마감 카운트다운, 내 팬투표권, 충전 바로가기.
+ * 실시간 / 일간 / 주간 / 월간 / 왕중왕 탭, 1~3위 시상대 + 4~10위 목록, 마감 카운트다운, 내 팬투표권, 충전 바로가기.
  * 팬투표 기능이 꺼져 있거나 랭킹 비공개면 섹션을 숨긴다.
  */
 export async function VoteRankingSection({ viewerId }: { viewerId: string | null }) {
@@ -18,10 +18,11 @@ export async function VoteRankingSection({ viewerId }: { viewerId: string | null
   const viewer = await getVoteViewer(viewerId).catch(() => null);
   if (!viewer || !viewer.enabled || !viewer.rankingPublic) return null;
   const tabs: Array<{ key: RankingTab; label: string }> = [
+    // (2026-12-17) 팬투표 화면(/vote)과 같은 순서로 맞춘다
     { key: 'live', label: '실시간' },
+    { key: 'day', label: '일간' },
     { key: 'week', label: '주간' },
     { key: 'month', label: '월간' },
-    { key: 'day', label: '일간' },
     { key: 'champion', label: '왕중왕' },
   ];
   const views = await Promise.all(tabs.map((t) => getRanking(t.key, { limit: 10 }).catch(() => null)));

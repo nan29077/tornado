@@ -349,7 +349,7 @@ describe('SEC-E 이메일 가입도 필수 약관 동의를 기록한다', () =>
     await expect(
       signupDonor(
         { ok: false },
-        fd({ email: 'new@test.local', name: '새회원', password: 'password123', passwordConfirm: 'password123', agreeTerms: 'on' }),
+        fd({ email: 'new@test.local', name: '새회원', password: 'password123', passwordConfirm: 'password123', agreeTerms: 'on', agreePrivacy: 'on', agreeAge: 'on' }),
       ),
     ).rejects.toThrow('NEXT_REDIRECT');
     const user = await prisma.user.findUniqueOrThrow({ where: { email: 'new@test.local' } });

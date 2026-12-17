@@ -12,7 +12,7 @@ import { resolvePolicy } from '@/server/services/limits';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '문자후원 이용방법 | 도네이도',
+  title: '문자후원 이용방법',
   description: '문자 한 통으로 크리에이터를 후원하는 방법과 계좌 등록, 결제, 방송 노출 절차를 안내합니다.',
 };
 
@@ -20,7 +20,7 @@ export default async function HowItWorksPage() {
   const policy = await resolvePolicy();
 
   return (
-    <PublicShell aside={<HowAside />}>
+    <PublicShell>
       <PageHeader
         eyebrow="이용방법"
         title="문자 한 통으로 후원하는 전체 과정"
@@ -260,32 +260,3 @@ function Line({
   );
 }
 
-function HowAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>한눈에 보기</CardTitle>
-        <ol className="mt-3 space-y-2 text-[13px] leading-relaxed text-ink-500">
-          <li>1. 후원 번호로 문자 발송</li>
-          <li>2. 안내 링크에서 계좌 등록</li>
-          <li>3. 문자 재발송 후 결제 확인</li>
-          <li>4. 방송에 후원 메시지 노출</li>
-        </ol>
-      </Card>
-      <Card>
-        <CardTitle>도움이 더 필요하신가요</CardTitle>
-        <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
-          자주 묻는 질문에서 답을 찾지 못했다면 고객센터로 문의해 주세요.
-        </p>
-        <div className="mt-3 space-y-2">
-          <LinkButton href="/faq" variant="secondary" size="md" className="w-full">
-            자주 묻는 질문
-          </LinkButton>
-          <LinkButton href="/support" variant="secondary" size="md" className="w-full">
-            고객센터 문의
-          </LinkButton>
-        </div>
-      </Card>
-    </div>
-  );
-}

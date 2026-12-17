@@ -12,7 +12,7 @@ import { formatWon } from '@/lib/money';
 import { donationSourceLabel, donationSourceOf, donationStatusLabel } from '@/lib/labels';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '내 후원 내역 | 도네이도', robots: { index: false, follow: false } };
+export const metadata = { title: '내 후원 내역', robots: { index: false, follow: false } };
 
 export default async function CreatorMessagesPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ page?: string }> }) {
   const creator = await loadCreatorDonateProfile((await params).code);

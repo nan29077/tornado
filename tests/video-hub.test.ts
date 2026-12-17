@@ -235,7 +235,8 @@ describe('영상 허브 — 피드 조립 (DB·네트워크)', () => {
     const card = renderToStaticMarkup(createElement(VideoCard, { item: joined, now: feed.now }));
     expect(card).toContain(`href="/watch/${joined.id}"`);
     expect(card).toContain(`href="/c/${fx.creatorCode}"`);
-    expect(card).toContain('src="/avatars/donaido-v2/avatar-03.png"');
+    // (2026-12-17) 화면에는 같은 캐릭터의 가벼운 WebP 사본을 쓴다 (generated-avatar characterDisplaySrc)
+    expect(card).toContain('src="/avatars/donaido-v2/sm/avatar-03.webp"');
     const profile = renderToStaticMarkup(createElement(VideoProfile, { item: joined, detailed: true }));
     expect(profile).toContain(`href="/c/${fx.creatorCode}"`);
     const notJoined = feed.items.find((v) => v.id === 'bbbbbbbbbb1')!;

@@ -361,6 +361,16 @@ async function main() {
   }
   Object.assign(process.env, previewEnv);
 
+  /*
+   * Prisma 클라이언트가 없으면 먼저 만든다 (2026-12-17 12차).
+   * 배치 파일(1_미리보기실행.bat)은 미리 만들어 주지만, 새로 받은 폴더에서 `npm run preview` 를
+   * 바로 실행하면 시드 단계에서 "Cannot find module ../src/generated/prisma/client" 로 멈췄다.
+   */
+  if (!fs.existsSync(path.resolve(process.cwd(), 'src', 'generated', 'prisma'))) {
+    log('[준비] Prisma 클라이언트를 만듭니다.');
+    await run(process.execPath, [localScript('prisma/build/index.js', 'prisma/build/index.js'), 'generate'], previewEnv);
+  }
+
   log('[2/3] 스키마 및 시드 데이터 확인');
   await run(process.execPath, [path.join('tools', 'pglite-init.mjs')], previewEnv);
 

@@ -24,7 +24,7 @@ import { Cake, Megaphone } from '@/components/brand/icons';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '크리에이터 팬투표 랭킹 | 도네이도',
+  title: '크리에이터 팬투표 랭킹',
   description: '좋아하는 크리에이터에게 팬투표하세요. 실시간 · 일간 · 주간 · 월간 · 왕중왕 랭킹.',
 };
 

@@ -11,7 +11,7 @@ import { isShopPaymentMock, isShopPaymentOff } from '@/server/adapters/shop-paym
 import { PaymentPreparing } from '@/components/shop/payment-preparing';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '장바구니 | 도네이도 샵', robots: { index: false, follow: false } };
+export const metadata = { title: '장바구니 | 샵', robots: { index: false, follow: false } };
 
 /** 장바구니 + 주문서 (모든 샵에서 담은 상품이 함께 보인다 — 계정은 하나) */
 export default async function ShopCartPage({ params }: { params: Promise<{ code: string }> }) {

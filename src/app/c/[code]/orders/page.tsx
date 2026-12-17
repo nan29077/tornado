@@ -6,7 +6,7 @@ import { loadCreatorDonateProfile } from '@/server/services/creator-donate-profi
 import { getSessionUser } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: '주문 내역 | 도네이도 샵', robots: { index: false, follow: false } };
+export const metadata = { title: '주문 내역 | 샵', robots: { index: false, follow: false } };
 
 export default async function ShopOrdersPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ done?: string }> }) {
   const creator = await loadCreatorDonateProfile((await params).code);

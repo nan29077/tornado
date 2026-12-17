@@ -56,6 +56,9 @@ const nextConfig: NextConfig = {
    */
   devIndicators: false,
 
+  /** 응답에 X-Powered-By: Next.js 를 붙이지 않는다 (12차 점검, 사용 기술 노출 최소화) */
+  poweredByHeader: false,
+
   /**
    * Cloudflare 터널(trycloudflare.com) 등 외부 URL로 dev 서버에 접근할 때
    * Next.js 16 이 RSC 페이로드 요청을 차단해 React hydration 이 실패하는 문제 방지.
@@ -131,6 +134,16 @@ const nextConfig: NextConfig = {
         source: '/((?!overlay/).*)',
         headers: base,
       },
+      /**
+       * 정적 이미지 캐시 (2026-12-17 12차).
+       * Next 는 public/ 파일에 max-age=0 을 붙여, 방문할 때마다 캐릭터·배너·스티커를 서버에 다시 확인했다.
+       * 이 폴더들의 그림은 바꿀 때 파일 이름(-v2, -v3 …)을 바꾸는 규칙이라 하루 동안 그대로 쓰게 한다.
+       * 같은 이름으로 덮어써도 최대 하루(그 뒤 일주일은 백그라운드 재확인) 안에 새 그림으로 바뀐다.
+       */
+      ...['/avatars/:path*', '/banners/:path*', '/stickers/:path*', '/site-images/:path*', '/assets/:path*'].map((source) => ({
+        source,
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+      })),
       {
         /**
          * 오버레이만 예외.

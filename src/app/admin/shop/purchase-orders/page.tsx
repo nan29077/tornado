@@ -62,7 +62,7 @@ export default async function AdminPurchaseOrdersPage() {
             발주서 CSV 의 택배사·송장번호 칸을 채운 파일을 그대로 올리거나, 한 줄에 <code>주문번호,택배사,송장번호</code> 형식으로 붙여 넣으세요.
           </p>
           <ActionForm action={uploadTrackingAction} submitLabel="발송 처리" className="mt-2" confirm="입력한 주문을 발송 처리하고 구매자에게 알립니다.">
-            <input type="file" name="file" accept=".csv,text/csv" className="text-[12.5px]" />
+            <input type="file" name="file" aria-label="송장 CSV 파일" accept=".csv,text/csv" className="text-[12.5px]" />
             <AdminTextarea name="csv" rows={4} placeholder={'SO2611170001,CJ대한통운,123456789012'} />
           </ActionForm>
         </Card>

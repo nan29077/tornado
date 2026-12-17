@@ -1,6 +1,5 @@
 import { isServiceInMockMode } from '@/server/service-mode';
 import type { Metadata } from 'next';
-import { MessageSquare, MonitorPlay, Wallet, ShieldCheck } from '@/components/brand/icons';
 import { PublicShell } from '@/components/layout/public-shell';
 import { PageHeader } from '@/components/public/page-header';
 import { CreatorApplyForm } from '@/components/public/creator-apply-form';
@@ -12,7 +11,7 @@ import { creatorStatusLabel } from '@/lib/labels';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '크리에이터 가입 신청 | 도네이도',
+  title: '크리에이터 가입 신청',
   description: '문자후원 번호를 배정받고 방송에 후원 알림을 연결하려면 크리에이터 가입을 신청하세요.',
 };
 
@@ -26,7 +25,7 @@ export default async function CreatorApplyPage() {
     : null;
 
   return (
-    <PublicShell aside={<ApplyAside />}>
+    <PublicShell>
       <PageHeader
         eyebrow="크리에이터"
         title="크리에이터 가입 신청"
@@ -74,38 +73,3 @@ export default async function CreatorApplyPage() {
   );
 }
 
-function ApplyAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>승인 후 제공되는 기능</CardTitle>
-        <div className="mt-3 space-y-2.5">
-          {[
-            { icon: <MessageSquare size={17} strokeWidth={1.7} />, title: '전용 후원 번호', body: '전용 번호 또는 대표번호 + 키워드를 배정합니다.' },
-            { icon: <MonitorPlay size={17} strokeWidth={1.7} />, title: '방송 연동', body: '유튜브 채팅, OBS · PRISM 오버레이, 음성 안내를 설정합니다.' },
-            { icon: <Wallet size={17} strokeWidth={1.7} />, title: '정산 관리', body: '후원금과 수수료, 정산 가능 금액을 확인합니다.' },
-            { icon: <ShieldCheck size={17} strokeWidth={1.7} />, title: '금칙어 · 차단', body: '부적절한 메시지와 후원자를 차단합니다.' },
-          ].map((f) => (
-            <div key={f.title} className="flex gap-3">
-              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink-50 text-brand-700">
-                {f.icon}
-              </span>
-              <div>
-                <p className="text-[13.5px] font-bold text-ink-900">{f.title}</p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-500">{f.body}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-      <Card>
-        <CardTitle>심사 기준</CardTitle>
-        <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-ink-500">
-          <li>실제 운영 중인 채널인지 확인</li>
-          <li>불법 · 성인 · 도박 콘텐츠 여부</li>
-          <li>본인 확인 및 정산 정보의 일치</li>
-        </ul>
-      </Card>
-    </div>
-  );
-}

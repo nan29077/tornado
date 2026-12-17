@@ -7,7 +7,7 @@ import { prisma } from '@/server/db';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '서비스 이용약관 | 도네이도',
+  title: '서비스 이용약관',
   description: '도네이도 문자후원 서비스 이용약관입니다.',
 };
 

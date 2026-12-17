@@ -91,7 +91,6 @@ const CRITICAL = [
   'zod',
   'ioredis',
   'bcryptjs',
-  'jose',
   'ulid',
   'lucide-react',
   'retry/lib/retry.js',

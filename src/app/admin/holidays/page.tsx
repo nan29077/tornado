@@ -164,7 +164,7 @@ export default async function AdminHolidaysPage({
                         <input type="hidden" name="id" value={h.id} />
                         <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-56">
                           <AdminInput name="name" defaultValue={h.name} placeholder="명칭" required />
-                          <AdminSelect name="kind" defaultValue={h.kind}>
+                          <AdminSelect name="kind" aria-label="공휴일 종류" defaultValue={h.kind}>
                             {KIND_OPTIONS.map((k) => (
                               <option key={k} value={k}>
                                 {holidayKindLabel[k].text}

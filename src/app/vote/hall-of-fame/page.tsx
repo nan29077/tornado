@@ -11,7 +11,7 @@ import { ensureDemoData } from '@/server/services/demo-data';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: '명예의 전당 | 도네이도 팬투표' };
+export const metadata: Metadata = { title: '명예의 전당 | 팬투표' };
 
 export default async function HallOfFamePage() {
   await ensureDemoData();

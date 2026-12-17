@@ -35,7 +35,7 @@ function isSection(v: string): v is SectionKey {
 export async function generateMetadata({ params }: { params: Promise<{ section: string }> }): Promise<Metadata> {
   const { section } = await params;
   if (!isSection(section)) return { title: '도네이도' };
-  return { title: `${SECTIONS[section].title} | 도네이도`, description: SECTIONS[section].description };
+  return { title: `${SECTIONS[section].title}`, description: SECTIONS[section].description };
 }
 
 /** 카드 고정 폭(가로 선반용)을 풀어 격자에 꽉 차게 */

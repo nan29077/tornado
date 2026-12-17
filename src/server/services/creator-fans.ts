@@ -9,7 +9,12 @@ import { defaultDonorName } from '@/lib/donor-name';
  *
  * 귀속 규칙 — 후원자는 다음 중 하나면 그 크리에이터의 팬이다.
  *   1) 그 크리에이터의 전용 MO 번호로 후원했다  → donor_creator_link (joinedVia=DONATION)
- *   2) 그 크리에이터의 후원 페이지로 로그인·가입했다 → 아래 attributeFanToCreator()
+ *   2) 그 크리에이터의 샵에서 로그인·가입했거나, 그 샵에서 구독·후원·주문·팬챗 구독을 했다
+ *      → 아래 attributeFanToCreator()
+ *
+ * (2026-12-17 12차) 예전에는 샵 화면을 **열기만 해도** 귀속했다. 계정이 하나로 합쳐진 뒤로는
+ * 메인에서 가입한 회원이 샵을 둘러보기만 해도 팬·유입 실적이 생겼고, 크리에이터 본인·관리자도
+ * 팬으로 잡혔다. 지금은 일반회원(DONOR)이 위 동작을 했을 때만 귀속한다.
  *
  * 신원이 두 가지라 저장 위치가 갈린다.
  *   - 문자후원은 **전화번호**(DonorProfile)로 식별된다. 회원가입이 필요 없다.
@@ -79,6 +84,16 @@ export interface CreatorFan {
 export async function attributeFanToCreator(userId: string, creatorId: string): Promise<void> {
   try {
     /**
+     * (2026-12-17) 일반회원만 팬이 된다. 크리에이터 본인·다른 크리에이터·관리자는 귀속하지 않는다.
+     * (자기 샵을 열어 본 크리에이터가 자기 팬 목록에 "후원페이지 가입" 팬으로 나오던 문제)
+     */
+    const [account, owner] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
+      prisma.creatorProfile.findUnique({ where: { id: creatorId }, select: { userId: true } }),
+    ]);
+    if (!account || account.role !== 'DONOR' || !owner || owner.userId === userId) return;
+
+    /**
      * (1) 유입 실적 — "이 계정을 **처음 데려온** 크리에이터".
      * 계정당 하나뿐이고 한 번 정해지면 바꾸지 않는다. 나중에 다른 페이지를 봤다고
      * 소급해 바꾸면 누가 신규 회원을 데려왔는지가 사라진다.
@@ -113,12 +128,21 @@ export async function attributeFanToCreator(userId: string, creatorId: string): 
  * 유니크 제약(creatorId, userId)이 최종 방어선이라, 동시 요청으로 충돌하면 조용히 넘어간다.
  */
 async function ensureFanAccount(creatorId: string, userId: string): Promise<void> {
-  try {
-    await prisma.creatorFanAccount.create({ data: { id: newId(), creatorId, userId } });
-  } catch (e) {
-    const code = (e as { code?: string }).code;
-    if (code !== 'P2002' && code !== '23505') throw e;
-  }
+  /**
+   * (2026-12-17) 이미 있으면 조용히 건너뛴다. 예전에는 매번 create 를 시도해 유니크 충돌을 잡았는데,
+   * 잡더라도 Prisma 가 서버 로그에 오류를 남겨 정상 동작이 오류처럼 쌓였다.
+   */
+  await prisma.creatorFanAccount.createMany({ data: [{ id: newId(), creatorId, userId }], skipDuplicates: true });
+}
+
+/**
+ * 로그인·가입 뒤 돌아갈 주소가 크리에이터 샵(/c/코드…)이면 그 크리에이터에게 귀속시킨다.
+ * 샵의 로그인·가입 화면은 next 에 샵 주소를 담아 보낸다. 실패해도 로그인은 막지 않는다.
+ */
+export async function attributeFanFromReturnPath(userId: string, path: unknown): Promise<void> {
+  if (typeof path !== 'string') return;
+  const m = /^\/c\/(TOR-[A-Z0-9]{2,10})(?:[/?#]|$)/.exec(path);
+  if (m) await attributeFanByCreatorCode(userId, m[1]);
 }
 
 /**

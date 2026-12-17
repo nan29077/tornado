@@ -8,7 +8,7 @@
  * 2) 후원자: 샵 영상 탭에서 상품 배지·스티커·[이 영상 속 상품] → 시트에서 장바구니 담기 → 장바구니 확인
  * 3) 최고관리자: 유튜브 연동 탭 3개, 잘못된 API 키 거절, 영상 수집 화면
  */
-import { ACCOUNTS, BASE, SEED, bodyText, createReporter, desktop, gotoReady, launch, login, loginCreator, mobile } from './_helpers.mjs';
+import { ACCOUNTS, BASE, SEED, bodyText, createReporter, desktop, gotoReady, launch, login, loginCreator, mobile, pickFirstOption } from './_helpers.mjs';
 
 const { ok, step, finish } = createReporter('영상 상품 스티커 · 유튜브 API 관리');
 const browser = await launch();
@@ -152,6 +152,7 @@ for (const [label, ctxOpt] of [['PC', desktop], ['모바일', mobile]]) {
     const sheet = dpage.locator('[role=dialog]').last();
     await sheet.waitFor();
     if (shots) await dpage.screenshot({ path: `${shots}/sheet-${label}.png` });
+    await pickFirstOption(sheet);
     await sheet.getByRole('button', { name: '장바구니' }).click();
     await sheet.getByText('장바구니에 담았습니다').waitFor({ timeout: 15_000 });
     const iframeStill = (await dpage.locator('iframe[src*="tiktok.com/embed"]').count()) === 1;

@@ -252,9 +252,10 @@ export default async function StudioDashboardPage() {
           <p className="flex items-start gap-2 rounded-xl border border-warning-500/25 bg-warning-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-700">
             <Info size={15} strokeWidth={1.8} className="mt-0.5 shrink-0 text-warning-600" />
             <span>
-              <strong className="text-warning-600">{mocked.join(' · ')}</strong> 은(는) 모의(mock) 처리 중입니다.
+              {/* (2026-12-17) "은(는)" 대신 조사 없이 읽히는 문장으로 */}
+              지금 <strong className="text-warning-600">{mocked.join(' · ')}</strong> 기능은 모의(mock)로 처리 중입니다.
               화면의 성공 표시가 실제 금융 거래나 실제 전송을 뜻하지 않습니다.
-              {live.length > 0 ? ` (${live.join(' · ')}은(는) 실연동)` : null}
+              {live.length > 0 ? ` (실제 연동: ${live.join(' · ')})` : null}
             </span>
           </p>
         ) : null}

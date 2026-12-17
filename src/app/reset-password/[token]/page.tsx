@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Card, CardTitle, Notice } from '@/components/ui';
+import { Card, Notice } from '@/components/ui';
 import { PublicShell } from '@/components/layout/public-shell';
 import { PageHeader } from '@/components/public/page-header';
 import { ConfirmResetForm } from '@/components/public/password-reset-forms';
@@ -16,7 +16,7 @@ import { loadResetToken } from '@/server/services/password-reset';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: '새 비밀번호 설정 | 도네이도',
+  title: '새 비밀번호 설정',
   robots: { index: false, follow: false },
 };
 
@@ -35,7 +35,7 @@ export default async function ResetPasswordConfirmPage({
   const loaded = await loadResetToken(token);
 
   return (
-    <PublicShell aside={<ConfirmAside />}>
+    <PublicShell>
       <PageHeader
         eyebrow="비밀번호 재설정"
         title="새 비밀번호 설정"
@@ -62,24 +62,3 @@ export default async function ResetPasswordConfirmPage({
   );
 }
 
-function ConfirmAside() {
-  return (
-    <div className="sticky top-24 space-y-3">
-      <Card>
-        <CardTitle>비밀번호 만들기</CardTitle>
-        <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-ink-500">
-          <li>8자 이상으로 지정해 주세요.</li>
-          <li>다른 사이트와 같은 비밀번호는 쓰지 마세요.</li>
-          <li>이름·생년월일·전화번호가 들어간 비밀번호는 피해 주세요.</li>
-        </ul>
-      </Card>
-      <Card>
-        <CardTitle>변경 후에는</CardTitle>
-        <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
-          PC·모바일을 포함한 모든 기기에서 로그아웃됩니다. 본인이 요청하지 않은 재설정이라면 링크를 사용하지 마시고
-          고객센터로 알려 주세요.
-        </p>
-      </Card>
-    </div>
-  );
-}

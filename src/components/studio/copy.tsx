@@ -104,6 +104,7 @@ export function CopyField({
       <div className="flex items-center gap-2">
         <input
           readOnly
+          aria-label={label}
           value={value}
           onFocus={(e) => e.currentTarget.select()}
           className={cx(
@@ -150,6 +151,7 @@ export function SecretBox({
       <div className="flex items-center gap-2">
         <input
           readOnly
+          aria-label={label}
           value={visible ? value : '•'.repeat(Math.min(48, value.length))}
           onFocus={(e) => e.currentTarget.select()}
           className="h-11 w-full min-w-0 rounded-xl border border-brand-200 bg-white px-3 font-mono text-[12.5px] text-ink-900"
