@@ -128,7 +128,7 @@ function serialize(list: TierDraft[]): string {
       ttsEnabled: t.ttsEnabled,
       ttsVoice: t.ttsVoice,
       ttsSpeed: Number(t.ttsSpeed) || 1,
-      ttsPitch: Number(t.ttsPitch) || 1,
+      ttsPitch: Number(t.ttsPitch || '1'),
       intensity: t.intensity === '' ? null : Number(t.intensity),
     })),
   );
@@ -219,7 +219,7 @@ export function OverlayTiersEditor({
       if (matched) utter.voice = matched;
       utter.lang = matched?.lang ?? 'ko-KR';
       utter.rate = Math.min(2, Math.max(0.5, Number(t.ttsSpeed) || 1));
-      utter.pitch = Math.min(2, Math.max(0, Number(t.ttsPitch) || 1));
+      utter.pitch = Math.min(2, Math.max(0, Number(t.ttsPitch || '1')));
       synth.speak(utter);
     } catch {
       /* 음성 미지원 브라우저는 무시한다 */

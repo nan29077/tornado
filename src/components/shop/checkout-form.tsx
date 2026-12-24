@@ -110,6 +110,7 @@ export function CheckoutForm({
         {(pending) => (
           <>
             <input type="hidden" name="shopCode" value={shopCode} />
+            <input type="hidden" name="expectedTotal" value={items + ship} />
             {chosen.map((l) => (
               <input key={l.id} type="hidden" name="cartItemId" value={l.id} />
             ))}
@@ -158,7 +159,7 @@ export function CheckoutForm({
               <div className="mt-2 flex justify-between border-t border-warm-200 pt-2 text-[16px]"><span className="font-extrabold">결제 금액</span><span className="font-black text-brand-700">{(items + ship).toLocaleString('ko-KR')}원</span></div>
               {groups.size > 1 ? <p className="mt-2 text-[11.5px] text-ink-400">판매자가 다른 상품은 주문이 나뉘어 각각 배송됩니다. 결제는 한 번입니다.</p> : null}
               <label className="mt-3 flex items-start gap-2 text-[12.5px] text-ink-600">
-                <input type="checkbox" name="agree" required className="mt-0.5" /> 주문 상품·금액·배송지를 확인했으며 결제 진행에 동의합니다. (필수)
+                <input key={items + ship} type="checkbox" name="agree" required className="mt-0.5" /> 주문 상품·금액·배송지를 확인했으며 결제 진행에 동의합니다. (필수)
               </label>
               <button type="submit" disabled={pending || chosen.length === 0} className="mt-3 h-12 w-full rounded-2xl bg-brand-400 text-[15px] font-extrabold text-ink-900 disabled:opacity-50">
                 {pending ? '결제 중' : `${(items + ship).toLocaleString('ko-KR')}원 결제하기`}

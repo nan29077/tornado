@@ -34,15 +34,21 @@ if (!url) {
   process.exit(1);
 }
 
-if ((process.env.APP_ENV ?? 'local') === 'prod') {
-  console.error('[중단] APP_ENV=prod 에서는 초기화할 수 없습니다.');
+// 시드가 운영 환경에서 거부되는 조건을 스키마 삭제 전에 먼저 확인한다.
+const appEnv = (process.env.APP_ENV ?? '').trim().toLowerCase();
+if (appEnv === 'prod' || appEnv === 'production' || process.env.NODE_ENV === 'production') {
+  console.error('[중단] 운영 환경에서는 초기화할 수 없습니다.');
   process.exit(1);
 }
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0']);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
 let host = '';
 try {
-  host = new URL(url).hostname;
+  const parsed = new URL(url);
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || parsed.searchParams.has('host')) {
+    throw new Error('잘못된 데이터베이스 주소');
+  }
+  host = parsed.hostname;
 } catch {
   console.error('[중단] DATABASE_URL 형식이 올바르지 않습니다.');
   process.exit(1);
@@ -54,6 +60,9 @@ if (!LOCAL_HOSTS.has(host) && !process.argv.includes('--allow-remote')) {
   process.exit(1);
 }
 
+// 로컬 초기화는 확인한 연결 하나로 삭제·재구성·시드를 모두 수행한다.
+// 다른 환경에 쓰는 직결 URL이 남아 있으면 Prisma만 별도 DB에 접속할 수 있다.
+if (LOCAL_HOSTS.has(host)) process.env.DIRECT_DATABASE_URL = url;
 const client = new Client({ connectionString: url, connectionTimeoutMillis: 5000 });
 
 try {

@@ -8,6 +8,7 @@ import type { OverlayLayout } from '@/lib/overlay-layout';
 import Image from 'next/image';
 import { AudioLines, Ban, ChevronDown, Coins, Globe, Heart, KeyRound, PartyPopper, Play, Server, Shapes, Sparkles, Star, Volume2 } from '@/components/brand/icons';
 import { Button, Checkbox, Field, Input, Notice, SectionTitle, Select, cx } from '@/components/ui';
+import { useKeepFormValuesOnError } from '@/components/ui/keep-form-values';
 import { playEffectSound } from '@/components/overlay/overlay-sound';
 import { useTypewriter } from '@/components/overlay/overlay-effects';
 import {
@@ -187,8 +188,6 @@ export function OverlayQuickSettings({
   const [clovaSpeaker, setClovaSpeaker] = React.useState(
     CLOVA_SPEAKERS.some((sp) => sp.value === tts?.voice) ? (tts?.voice as string) : 'nara',
   );
-  const [naverClientId, setNaverClientId] = React.useState('');
-  const [naverClientSecret, setNaverClientSecret] = React.useState('');
   const [soundOn, setSoundOn] = React.useState(setting.soundEnabled);
   const [soundVolume, setSoundVolume] = React.useState(String(clampVolume(setting.soundVolume)));
 
@@ -203,6 +202,8 @@ export function OverlayQuickSettings({
   // [설정 저장]은 확인 알림창을 거친다. 실제 저장은 알림창의 [확인] 에서 일어난다.
   const formRef = React.useRef<HTMLFormElement>(null);
   const confirm = useConfirmSubmit(formRef, state, pending);
+  // 실패 시 세부 설정을 복구하되, 인증 비밀키는 결과와 관계없이 입력란에서 지운다.
+  useKeepFormValuesOnError(formRef, state, result => !result.ok);
 
   // 브라우저에 설치된 한국어 음성만 수집한다.
   React.useEffect(() => {
@@ -599,8 +600,6 @@ export function OverlayQuickSettings({
                             >
                               <Input
                                 name="naverClientId"
-                                value={naverClientId}
-                                onChange={(e) => setNaverClientId(e.target.value)}
                                 placeholder={tts?.hasNaverKey ? '변경할 때만 입력' : 'X-NCP-APIGW-API-KEY-ID'}
                                 autoComplete="off"
                                 maxLength={64}
@@ -610,8 +609,6 @@ export function OverlayQuickSettings({
                               <Input
                                 name="naverClientSecret"
                                 type="password"
-                                value={naverClientSecret}
-                                onChange={(e) => setNaverClientSecret(e.target.value)}
                                 placeholder={tts?.hasNaverKey ? '변경할 때만 입력' : 'X-NCP-APIGW-API-KEY'}
                                 autoComplete="new-password"
                                 maxLength={200}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { firstQueryValue } from '@/lib/page-query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BarChart3, ChevronLeft, Clock3, Gift, Trophy } from '@/components/brand/icons';
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 /** 이벤트 팬투표 상세 (2026-11-18) — 후보 순위 · 팬투표 · 응원 · 결과 리포트 · 보상 */
-export default async function VoteEventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ c?: string }> }) {
+export default async function VoteEventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ c?: string | string[] }> }) {
   const id = (await params).id;
   const sp = await searchParams;
   await closeEndedRounds().catch(() => 0);
@@ -39,7 +40,8 @@ export default async function VoteEventPage({ params, searchParams }: { params: 
   const user = await getSessionUser().catch(() => null);
   const [rows, viewer, cfg, grants] = await Promise.all([roundRanking(id, { limit: 100 }), getVoteViewer(user?.id), getVoteConfig(), listRewardGrants({ publicOnly: true, limit: 50 })]);
   const voteCtx = live ? { ...voteContextOf(viewer), roundId: id } : null;
-  const cheerTarget = rows.find((r) => r.code === (sp.c ?? '').toUpperCase()) ?? rows[0] ?? null;
+  const cheerCode = firstQueryValue(sp.c).toUpperCase();
+  const cheerTarget = rows.find((r) => r.code === cheerCode) ?? rows[0] ?? null;
   const cheers = await listCheers({ roundId: id, limit: 30, viewerId: user?.id ?? null });
   const myGrants = grants.filter((g) => g.sourceType === 'ROUND' && g.sourceKey === id);
   const path = `/vote/events/${id}`;

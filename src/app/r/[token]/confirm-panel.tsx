@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { CircleCheck, CircleX, Clock, ShieldCheck } from '@/components/brand/icons';
-import { Button, Card, DataRow, Field, Input, Notice } from '@/components/ui';
+import { Button, Card, DataRow, Input, Notice } from '@/components/ui';
 import { confirmDonationAction, updateDonorNicknameAction, type ConfirmActionResult } from '@/app/actions/confirm';
 import { checkDonorName, DONOR_NAME_MAX, isDefaultDonorName } from '@/lib/donor-name';
 import { SNS_PLATFORMS, type SnsPlatform, SnsPlatformSelector } from '@/components/shared/sns-platform-selector';

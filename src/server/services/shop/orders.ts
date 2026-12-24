@@ -134,10 +134,17 @@ export async function listCart(userId: string) {
     },
   });
   const shopIds = [...new Set(items.map((i) => i.shopCreatorId))];
-  const shops = await prisma.creatorProfile.findMany({
-    where: { id: { in: shopIds } },
-    select: { id: true, code: true, displayName: true, status: true, user: { select: { status: true } } },
-  });
+  const [shops, displays] = await Promise.all([
+    prisma.creatorProfile.findMany({
+      where: { id: { in: shopIds } },
+      select: { id: true, code: true, displayName: true, status: true, user: { select: { status: true } } },
+    }),
+    prisma.creatorProduct.findMany({
+      where: { active: true, blocked: false, OR: items.map((i) => ({ creatorId: i.shopCreatorId, productId: i.productId })) },
+      select: { creatorId: true, productId: true },
+    }),
+  ]);
+  const displayed = new Set(displays.map((d) => `${d.creatorId}:${d.productId}`));
   const shopMap = new Map(shops.map((s) => [s.id, s]));
   return items.map((i) => {
     const unit = i.product.price + i.variant.extraPrice;
@@ -145,7 +152,9 @@ export async function listCart(userId: string) {
     // [10차 P2-3] 정지·탈퇴한 크리에이터 샵의 상품은 '구매 불가'로 보여 준다 (결제는 placeOrder 에서도 막힌다)
     const shopOpen = isOpenShopCreator(shopRow);
     const sellable =
-      shopOpen && !i.product.deletedAt && i.product.reviewStatus === 'APPROVED' && i.product.status === 'ON_SALE' && i.variant.active && i.variant.stock >= i.quantity;
+      shopOpen && displayed.has(`${i.shopCreatorId}:${i.productId}`) &&
+      (i.product.ownerType === 'ADMIN' || (i.product.ownerType === 'CREATOR' && i.product.creatorId === i.shopCreatorId)) &&
+      !i.product.deletedAt && i.product.reviewStatus === 'APPROVED' && i.product.status === 'ON_SALE' && i.variant.active && i.variant.stock >= i.quantity;
     const shop = shopRow ? { id: shopRow.id, code: shopRow.code, displayName: shopRow.displayName } : null;
     return { ...i, unitPrice: unit, amount: unit * BigInt(i.quantity), sellable, shopOpen, shop };
   });
@@ -193,7 +202,7 @@ export interface PlaceOrderResult {
 
 export async function placeOrder(
   user: { id: string; name: string | null },
-  input: { cartItemIds: string[]; address: AddressInput; memo?: string | null },
+  input: { cartItemIds: string[]; address: AddressInput; memo?: string | null; expectedTotal?: bigint },
 ): Promise<PlaceOrderResult> {
   const closed = shopPaymentClosedMessage();
   if (closed) return { ok: false, message: closed };
@@ -204,7 +213,6 @@ export async function placeOrder(
 
   const cart = await prisma.cartItem.findMany({
     where: { userId: user.id, id: { in: input.cartItemIds } },
-    include: { variant: true },
   });
   if (cart.length !== input.cartItemIds.length) return { ok: false, message: '장바구니가 바뀌었습니다. 새로고침 후 다시 주문해 주세요.' };
 
@@ -259,10 +267,28 @@ export async function placeOrder(
     return { key, lines: ls, items, ship, orderNo: stamp('ORD') };
   });
   if (total <= 0n) return { ok: false, message: '결제 금액이 0원입니다.' };
+  // 주문서에 표시된 금액은 일치 확인에만 쓴다. 실제 결제 금액은 위에서 다시 계산한 값이다.
+  if (input.expectedTotal != null && total !== input.expectedTotal) {
+    return { ok: false, message: '주문 금액이 바뀌었습니다. 새로고침 후 상품 수량과 결제 금액을 다시 확인해 주세요.' };
+  }
 
+  const selection = cart.map(({ id, quantity, updatedAt }) => ({ id, quantity, updatedAt }));
   let paymentId: string;
   try {
-    paymentId = await prisma.$transaction(async (tx) => {
+    paymentId = await prisma.$transaction((tx) => withAdvisoryLock(tx, `shop-checkout:${user.id}`, async () => {
+      // 결제사 호출 동안에는 DB 잠금을 잡지 않는다. 승인 대기 주문과 겹치거나,
+      // 앞 주문의 승인으로 이미 지워진 장바구니 항목은 다시 주문하지 않는다.
+      const pending = await tx.shopOrder.findFirst({
+        where: {
+          userId: user.id,
+          status: 'PENDING_PAYMENT',
+          items: { some: { OR: lines.map(({ shopCreatorId, variantId }) => ({ shopCreatorId, variantId })) } },
+        },
+        select: { id: true },
+      });
+      if (pending) throw new Error('이미 결제 중인 상품이 있습니다. 잠시 후 주문 내역을 확인해 주세요.');
+      const current = await tx.cartItem.count({ where: { userId: user.id, OR: selection } });
+      if (current !== selection.length) throw new Error('장바구니가 바뀌었습니다. 새로고침 후 다시 주문해 주세요.');
       const pid = newId();
       await tx.shopPayment.create({
         data: { id: pid, paymentNo, userId: user.id, kind: 'ORDER', amount: total, provider: getShopPaymentAdapter().provider },
@@ -314,7 +340,7 @@ export async function placeOrder(
         }
       }
       return pid;
-    });
+    }));
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : '주문을 만들지 못했습니다.' };
   }
@@ -331,14 +357,18 @@ export async function placeOrder(
   } catch (e) {
     result = { ok: false, reason: e instanceof Error ? e.message : '결제 오류' };
   }
-  await finalizeOrderPayment(paymentId, result);
+  await finalizeOrderPayment(paymentId, result, selection);
   return result.ok
     ? { ok: true, paymentNo, orderNos: plan.map((p) => p.orderNo) }
     : { ok: false, paymentNo, message: `결제에 실패했습니다: ${result.reason}` };
 }
 
 /** 결제 결과 반영 (중복 호출 안전) */
-export async function finalizeOrderPayment(paymentId: string, result: { ok: true; providerTx: string } | { ok: false; reason: string }) {
+export async function finalizeOrderPayment(
+  paymentId: string,
+  result: { ok: true; providerTx: string } | { ok: false; reason: string },
+  selection?: Array<{ id: string; quantity: number; updatedAt: Date }>,
+) {
   const now = new Date();
   if (result.ok) {
     const done = await prisma.$transaction(async (tx) => {
@@ -360,7 +390,8 @@ export async function finalizeOrderPayment(paymentId: string, result: { ok: true
       }
       // 결제된 상품은 장바구니에서 뺀다 — (샵, 옵션) 단위로. [9차 P3-6] 예전에는 옵션만 봐서
       // 같은 상품을 다른 샵 장바구니에 담아 둔 것까지 함께 지워졌다
-      const paidLines = orders.flatMap((o) => o.items.map((i) => ({ shopCreatorId: i.shopCreatorId, variantId: i.variantId })));
+      // 결제가 진행되는 동안 다른 탭에서 변경하거나 다시 담은 항목은 남긴다.
+      const paidLines = selection ?? orders.flatMap((o) => o.items.map((i) => ({ shopCreatorId: i.shopCreatorId, variantId: i.variantId })));
       if (paidLines.length > 0) await tx.cartItem.deleteMany({ where: { userId: payment.userId, OR: paidLines } });
       // 재고가 0 이 된 판매중 상품은 품절로
       const productIds = [...new Set(orders.flatMap((o) => o.items.map((i) => i.productId)))];

@@ -216,7 +216,6 @@ export async function changeMoNumberStatus(_prev: AdminActionState, fd: FormData
  * 크리에이터에게 알림이 나가야 하므로, 결과를 관리자에게 건별로 돌려준다.
  */
 // 입력값이 없는 액션이지만 서버 액션 시그니처는 (prev, formData) 로 고정이라 두 자리를 남긴다.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function reissueLegacyMoNumbersAction(_prev: AdminActionState, _fd: FormData): Promise<AdminActionState> {
   return run(async (admin) => {
     assertOperationAdmin(admin, 'MO 번호 일괄 재발급');

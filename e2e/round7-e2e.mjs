@@ -77,8 +77,6 @@ try {
   r.ok('두 번째 접수도 성공한다', second.includes('문의가 접수되었습니다'));
   if (ticket) r.ok('같은 게스트는 같은 접수번호(스레드)로 이어진다', second.includes(ticket));
 
-  await gctx.close();
-
   // ══════════════ 2. 최고관리자 문의 관리 ══════════════
   const actx = await b.newContext(desktop);
   const a = await actx.newPage();
@@ -128,6 +126,21 @@ try {
     r.ok('상태가 답변 완료로 바뀐다', after.includes('답변 완료'));
   }
   await actx.close();
+
+  await r.step('채팅창을 열기 전까지 새 답변 배지를 유지하고, 답변을 본 뒤에만 읽음으로 처리한다', async () => {
+    await g.bringToFront();
+    await gotoReady(g, `${BASE}/support`);
+    const badge = g.locator('[aria-label="읽지 않은 답변 1건"]');
+    await badge.waitFor({ timeout: 12_000 });
+    const thread = async () => (await g.request.get(`${BASE}/api/inquiry`)).json();
+    if ((await thread()).unread !== 1 || (await thread()).unread !== 1) return false;
+    const marked = g.waitForResponse(res => res.url().endsWith('/api/inquiry') && res.request().method() === 'PATCH');
+    await g.locator('button[aria-label="문의하기"]').click();
+    if (!(await marked).ok()) return false;
+    await g.getByText(`${STAMP} 확인 후 안내드립니다.`, { exact: false }).first().waitFor();
+    return (await thread()).unread === 0;
+  });
+  await gctx.close();
 
   // ══════════════ 3. 보안 ══════════════
   // 3-1. 로그인 CSRF: 외부 Origin 은 거부

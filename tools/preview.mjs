@@ -23,6 +23,7 @@ import { createRequire } from 'node:module';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { patchPgliteQueryQueue } from './pglite-queue-fix.mjs';
+import { isServerReady } from './server-health.mjs';
 import { acquireLock, freePort, guardOrphan, killTree, releaseLock } from './process-guard.mjs';
 
 const DB_PORT = Number(process.env.PGLITE_PORT ?? 5433);
@@ -92,14 +93,8 @@ async function openBrowserWhenReady(url) {
   if (process.env.PREVIEW_OPEN === '0') return;
   for (let i = 0; i < 180; i += 1) {
     if (shuttingDown) return;
-    if (await portInUse(APP_PORT)) {
+    if (await portInUse(APP_PORT) && await isServerReady(url)) {
       try {
-        const health = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(3000) });
-        const body = await health.json();
-        if (!health.ok || body?.checks?.database !== 'ok') {
-          await new Promise((r) => setTimeout(r, 1000));
-          continue;
-        }
         if (process.platform === 'win32') {
           spawn('cmd', ['/c', 'start', '""', url], { stdio: 'ignore', detached: true, windowsHide: true }).unref();
         } else if (process.platform === 'darwin') {
@@ -166,6 +161,22 @@ function schemaStamp() {
   }
 }
 
+const schemaPath = path.resolve('prisma/schema.prisma');
+const stampPath = path.resolve('src/generated/.schema-stamp');
+
+function clientMatchesSchema() {
+  return fs.existsSync(path.resolve('src/generated/prisma/client.ts')) &&
+    fs.existsSync(stampPath) && fs.readFileSync(stampPath).equals(fs.readFileSync(schemaPath));
+}
+
+async function generateClient(previewEnv) {
+  const schema = fs.readFileSync(schemaPath);
+  const prismaCli = localScript('prisma/build/index.js', 'prisma/build/index.js');
+  await run(process.execPath, [prismaCli, 'generate'], previewEnv);
+  // 실패했거나 생성 도중 파일이 다시 바뀌면 다음 실행에서도 최신으로 간주하지 않는다.
+  fs.writeFileSync(stampPath, schema);
+}
+
 function watchMigrations(previewEnv) {
   const prismaCli = localScript('prisma/build/index.js', 'prisma/build/index.js');
   let lastMigrations = migrationNames();
@@ -184,26 +195,16 @@ function watchMigrations(previewEnv) {
       const s2 = schemaStamp();
       if (s2 !== lastSchema) {
         log('[자동 반영] 스키마가 바뀌어 Prisma 클라이언트를 다시 만듭니다.');
-        await run(process.execPath, [prismaCli, 'generate'], previewEnv).catch((e) =>
-          console.error(`[자동 반영] Prisma 클라이언트 생성 실패: ${e.message} (창을 닫고 다시 실행해 주세요)`),
-        );
-        try {
-          fs.copyFileSync(
-            path.resolve(process.cwd(), 'prisma', 'schema.prisma'),
-            path.resolve(process.cwd(), 'src', 'generated', '.schema-stamp'),
-          );
-        } catch {
-          /* 표시 파일은 없어도 된다 */
-        }
+        await generateClient(previewEnv);
+        lastSchema = s2;
       }
       if (m2 !== lastMigrations) {
         log('[자동 반영] 새 데이터베이스 마이그레이션을 적용합니다.');
-        await run(process.execPath, [prismaCli, 'migrate', 'deploy'], previewEnv).catch((e) =>
-          console.error(`[자동 반영] 마이그레이션 적용 실패: ${e.message} (창을 닫고 다시 실행해 주세요)`),
-        );
+        await run(process.execPath, [prismaCli, 'migrate', 'deploy'], previewEnv);
+        lastMigrations = m2;
       }
-      lastMigrations = m2;
-      lastSchema = s2;
+    } catch (e) {
+      console.error(`[자동 반영] 변경 사항을 적용하지 못했습니다. ${e.message} (다시 시도합니다)`);
     } finally {
       busy = false;
     }
@@ -302,6 +303,8 @@ async function main() {
 
   const previewEnv = {
     DATABASE_URL,
+    // Prisma CLI는 직결 URL을 우선한다. .env의 외부 DB로 마이그레이션이 나가지 않게 한다.
+    DIRECT_DATABASE_URL: DATABASE_URL,
     DB_POOL_MAX: '2',
     DB_CONNECT_TIMEOUT_MS: '10000',
     ALLOW_INMEMORY_FALLBACK: 'true',
@@ -366,9 +369,9 @@ async function main() {
    * 배치 파일(1_미리보기실행.bat)은 미리 만들어 주지만, 새로 받은 폴더에서 `npm run preview` 를
    * 바로 실행하면 시드 단계에서 "Cannot find module ../src/generated/prisma/client" 로 멈췄다.
    */
-  if (!fs.existsSync(path.resolve(process.cwd(), 'src', 'generated', 'prisma'))) {
-    log('[준비] Prisma 클라이언트를 만듭니다.');
-    await run(process.execPath, [localScript('prisma/build/index.js', 'prisma/build/index.js'), 'generate'], previewEnv);
+  if (!clientMatchesSchema()) {
+    log('[준비] 현재 스키마에 맞는 Prisma 클라이언트를 만듭니다.');
+    await generateClient(previewEnv);
   }
 
   log('[2/3] 스키마 및 시드 데이터 확인');

@@ -27,5 +27,5 @@ export async function POST(req: Request) {
   }
 
   await destroySession();
-  return NextResponse.redirect(new URL(next, req.url), 303);
+  return new Response(null, { status: 303, headers: { Location: next } });
 }

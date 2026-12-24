@@ -3,7 +3,7 @@
  * 오류 화면(화면을 불러오지 못했습니다 / Application error / 500)이 뜨는지 확인한다.
  *   node e2e/menu-crawl.mjs
  */
-import { ACCOUNTS, BASE, createReporter, launch, login, mobile } from './_helpers.mjs';
+import { ACCOUNTS, BASE, createReporter, launch, login } from './_helpers.mjs';
 
 const { ok, finish } = createReporter('전 메뉴 순회');
 const ERR = /화면을 불러오지 못했습니다|Application error|Internal Server Error|This page could not be found|페이지를 찾을 수 없습니다|server-side exception/;
@@ -27,7 +27,7 @@ async function visitAll(ctx, label, start, prefix, extra = []) {
       status = res?.status() ?? 0;
       await page.waitForTimeout(150);
       const text = await page.locator('body').innerText();
-      const bad = ERR.test(text) || status >= 500;
+      const bad = ERR.test(text) || status === 0 || status >= 400;
       ok(`${label} ${href}`, !bad && errors.length === 0, bad ? `status ${status} ${text.match(ERR)?.[0] ?? ''}` : errors.join(' / ').slice(0, 160));
     } catch (e) {
       ok(`${label} ${href}`, false, String(e.message).slice(0, 160));

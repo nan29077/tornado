@@ -1,4 +1,5 @@
 import { LifeBuoy, ShieldCheck } from '@/components/brand/icons';
+import { firstQueryValue } from '@/lib/page-query';
 import { CreatorDonateShell } from '@/components/public/creator-donate-shell';
 import { SupportForm } from '@/components/public/support-form';
 import { Notice } from '@/components/ui';
@@ -20,10 +21,10 @@ export default async function CreatorSupportPage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ tx?: string }>;
+  searchParams: Promise<{ tx?: string | string[] }>;
 }) {
   const creator = await loadCreatorDonateProfile((await params).code);
-  const tx = (await searchParams).tx?.trim();
+  const tx = firstQueryValue((await searchParams).tx).trim().slice(0, 64);
 
   return (
     <CreatorDonateShell creator={creator} activeMenu="support">

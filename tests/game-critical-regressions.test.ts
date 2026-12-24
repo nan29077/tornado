@@ -98,10 +98,15 @@ describe('게임 핵심 회귀', () => {
 
     const studio = await buildStudioStateForRound(roundId);
     expect(studio).not.toBeNull();
-    const publicState = toPublicState(studio!);
+    const extended = { ...studio!, privateNote: '진행자 전용 메모' };
+    const publicState = toPublicState(extended);
 
     expect(JSON.stringify(publicState)).not.toContain('donorId');
     expect(publicState).not.toHaveProperty('secret');
+    expect(publicState).not.toHaveProperty('recentParticipants');
+    expect(publicState).not.toHaveProperty('privateNote');
+    expect(publicState.roundId).toBe(roundId);
+    expect(publicState.winners).toEqual(studio!.winners);
   });
 
   it('오래 걸린 조회가 더 최신으로 확정한 공유 상태를 덮어쓰지 않는다', async () => {

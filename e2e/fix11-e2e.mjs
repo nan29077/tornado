@@ -37,6 +37,7 @@ async function setAccountStatus(page, email, status) {
   await row.locator('form:has(select[name=status]) button[type=submit]').click();
   await acceptConfirm(page);
   await page.waitForTimeout(2500);
+  r.ok(`회원 상태 변경 후 드롭다운 ${status}`, (await sel.inputValue()) === status);
   return bodyText(page);
 }
 

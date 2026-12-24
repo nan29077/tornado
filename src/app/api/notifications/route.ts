@@ -1,6 +1,7 @@
 import { getSessionUser } from '@/server/auth';
 import { rejectCrossOrigin } from '@/server/request-guard';
 import { prisma } from '@/server/db';
+import { readJsonObject } from '@/lib/json-body';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,13 +38,13 @@ export async function PATCH(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ message: '로그인이 필요합니다.' }, { status: 401 });
 
-  const payload = await request.json().catch(() => ({})) as { id?: unknown; all?: unknown };
+  const payload = await readJsonObject(request);
   if (payload.all === true) {
     await prisma.notification.updateMany({
       where: { userId: user.id, channel: 'IN_APP', readAt: null },
       data: { readAt: new Date() },
     });
-  } else if (typeof payload.id === 'string' && payload.id.length <= 80) {
+  } else if (typeof payload.id === 'string' && payload.id.trim() && payload.id.length <= 80) {
     await prisma.notification.updateMany({
       where: { id: payload.id, userId: user.id, channel: 'IN_APP', readAt: null },
       data: { readAt: new Date() },

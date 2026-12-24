@@ -187,9 +187,16 @@ function savedForm(game: GameRow): GameFormValue {
   };
 }
 
-export function GameStudio({ creatorId, compact = false, layout }: { creatorId: string; compact?: boolean; layout?: OverlayLayout }) {
+export function GameStudio({ creatorId, compact = false, layout, configured }: {
+  creatorId: string;
+  compact?: boolean;
+  layout?: OverlayLayout;
+  configured?: boolean;
+}) {
   const [games, setGames] = React.useState<GameRow[]>([]);
   const [history, setHistory] = React.useState<HistoryRow[]>([]);
+  const [pendingWinner, setPendingWinner] = React.useState<string | null>(null);
+  const [winnerError, setWinnerError] = React.useState<{ id: string; text: string } | null>(null);
   const [state, setState] = React.useState<StudioState | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
@@ -290,9 +297,10 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
   }, [fail]);
 
   React.useEffect(() => {
+    // 같은 화면에서 연결 주소를 처음 발급하면 새 설정을 다시 읽어 스위치를 활성화한다.
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, configured]);
 
   // 참여자 유입·집계는 SSE 로 흘러온다. 화면을 새로 고칠 일이 없다.
   React.useEffect(() => {
@@ -551,18 +559,18 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      if (qrOpen && state?.joinUrl) {
+        if (e.key === 'Escape') setQrOpen(false);
+        return;
+      }
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       // target 이 항상 요소인 것은 아니다(window 로 들어오는 합성 이벤트 등). 먼저 좁혀 둔다.
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el?.closest('input, textarea, select, button, a, summary')) return;
       if (el?.isContentEditable) return;
       if (el?.getAttribute('role') === 'button') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (form || removePhase !== 'closed' || overlayOffPhase !== 'closed') return;
-
-      if (e.key === 'Escape') {
-        setQrOpen(false);
-        return;
-      }
+      if ((form && !selectedLive) || removePhase !== 'closed' || overlayOffPhase !== 'closed') return;
       if (!state) return;
       if (e.key !== 'Enter' && e.key !== 'Backspace') return;
       e.preventDefault();
@@ -591,7 +599,7 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [state, runPrimary, control, form, removePhase, overlayOffPhase, showToast]);
+  }, [state, runPrimary, control, form, selectedLive, qrOpen, removePhase, overlayOffPhase, showToast]);
 
   // --------------------------------------------------------------- 저장
   const saveForm = async () => {
@@ -661,12 +669,30 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
   };
 
   const toggleFulfilled = async (winnerId: string, done: boolean) => {
-    await fetch('/api/studio/games/winner', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ winnerId, done }),
-    });
-    void load();
+    if (pendingWinner) return;
+    setPendingWinner(winnerId);
+    setWinnerError(null);
+    try {
+      const res = await fetch('/api/studio/games/winner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ winnerId, done }),
+      });
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.ok) {
+        setWinnerError({ id: winnerId, text: result?.error || messageForStatus(res.status) });
+        return;
+      }
+      // 보상 전달 상태만 바뀐다. 진행 중인 방송 상태를 과거 조회 결과로 덮어쓰지 않는다.
+      setHistory(rows => rows.map(row => ({
+        ...row,
+        winners: row.winners.map(w => w.id === winnerId ? { ...w, fulfilled: done } : w),
+      })));
+    } catch {
+      setWinnerError({ id: winnerId, text: NETWORK_ERROR });
+    } finally {
+      setPendingWinner(null);
+    }
   };
 
   const openPopout = () => {
@@ -721,7 +747,7 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
               onClick={() => selectGame(selection.type, selectedGame)}>게임 설정 열기</Button>
           )}
           {selectedGame && <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={busy || !gameEnabled || selectedLive || dirty}
+            <Button size="sm" disabled={busy || settingBusy || !gameEnabled || selectedLive || dirty}
               onClick={() => void startGame(selectedGame.id)}>
               <Play size={16} /> {selectedLive ? '방송 중' : state ? '이 게임으로 바꾸기' : '방송에 띄우기'}
             </Button>
@@ -732,17 +758,8 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
           </div>}
         </OverlayWorkspace>
       )}
-      {/*
-        게임 오버레이 사용 스위치.
-
-        **켜져 있으면 카드를 그리지 않는다.**
-        스위치 하나짜리 카드가 세로로 90px 넘게 차지하는데, 한 번 켜면 다시 만질 일이 거의 없다.
-        그만큼 방송 중에 계속 봐야 하는 진행 컨트롤이 아래로 밀렸다. 게다가 위쪽 탭 바가
-        화면에 붙어 있어(sticky) 이 카드가 탭 바에 딱 붙어 보이는 문제도 있었다.
-        켜져 있을 때는 진행 컨트롤 헤더의 작은 스위치로 대신한다.
-        꺼져 있을 때는 **먼저 켜야 하는 상태**이므로 지금처럼 크게 보여 준다.
-      */}
-      {compact || gameEnabled ? null : (
+      {/* 진행 중에는 컨트롤 헤더에서 조작한다. 대기 중에는 켜고 끌 수 있게 카드를 남긴다. */}
+      {compact || state ? null : (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -770,7 +787,7 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
               role="switch"
               aria-checked={gameEnabled}
               aria-label="게임 오버레이 사용"
-              disabled={!overlayConfigured || settingBusy}
+              disabled={!overlayConfigured || settingBusy || busy}
               onClick={() => toggleGameOverlay()}
               className={cx(
                 'relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-45',
@@ -935,6 +952,7 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
                               <input
                                 type="checkbox"
                                 checked={w.fulfilled}
+                                disabled={pendingWinner !== null}
                                 onChange={(e) => void toggleFulfilled(w.id, e.target.checked)}
                                 className="h-4 w-4 rounded border-ink-300 text-brand-700 focus:ring-brand-300"
                               />
@@ -942,7 +960,11 @@ export function GameStudio({ creatorId, compact = false, layout }: { creatorId: 
                                 {w.rank}등 · {w.name}
                                 {w.prize ? <span className="ml-1.5 text-ink-400">{w.prize}</span> : null}
                               </span>
-                              {w.fulfilled ? <Badge tone="success">전달 완료</Badge> : null}
+                              {pendingWinner === w.id ? <span role="status">저장 중</span>
+                                : w.fulfilled ? <Badge tone="success">전달 완료</Badge> : null}
+                              {winnerError?.id === w.id ? (
+                                <span role="alert" className="text-xs text-danger-600">{winnerError.text}</span>
+                              ) : null}
                             </label>
                           ))}
                         </div>

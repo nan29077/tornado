@@ -149,32 +149,44 @@ export function publicConfig(type: string, config: Record<string, unknown>, reve
 
 /** 스튜디오 상태에서 시청자에게 나갈 부분만 남긴다. */
 export function toPublicState(state: GameStudioState): GamePublicState {
-  const {
-    secret: _secret,
-    recentParticipants: _p,
-    autoCloseSec: _a,
-    entryMode: _e,
-    revealCount: _r,
-    undoUntil: _u,
-    ...rest
-  } = state;
   /**
    * 퀴즈는 참여를 받는 동안 선택지별 집계를 방송에 내보내지 않는다(GM-8).
    * 집계가 보이면 시청자가 다수 답을 보고 따라 골라 퀴즈가 성립하지 않는다.
    * 참여 인원은 그대로 보여 주고, 막대는 마감·발표 뒤에 공개한다.
    */
-  const hideCounts = rest.type === 'QUIZ' && rest.status === 'OPEN';
+  const hideCounts = state.type === 'QUIZ' && state.status === 'OPEN';
   /**
    * 선착순 키워드의 정답자 수도 참여를 받는 동안에는 내보내지 않는다 (GM-I).
    * 숫자가 보이면 후보 단어를 하나씩 넣어 보고 정답자 수가 오르는지로 정답을 알아낼 수 있다
    * (참여 응답에서 정답 여부를 뺀 것과 같은 이유). 크리에이터 화면에는 그대로 보인다.
    */
-  const hideCorrect = rest.type === 'KEYWORD' && rest.status === 'OPEN';
+  const hideCorrect = state.type === 'KEYWORD' && state.status === 'OPEN';
+  // 스튜디오 전용 필드가 추가되어도 방송·참여 화면에 자동 노출되지 않도록 공개 필드만 복사한다.
   return {
-    ...rest,
-    counts: hideCounts ? null : rest.counts,
-    correctCount: hideCorrect ? null : rest.correctCount,
-    result: rest.result ? (sanitizePublicValue(rest.result) as Record<string, unknown>) : null,
+    creatorId: state.creatorId,
+    gameId: state.gameId,
+    roundId: state.roundId,
+    type: state.type,
+    title: state.title,
+    status: state.status,
+    items: state.items,
+    destinations: state.destinations,
+    choices: state.choices,
+    topic: state.topic,
+    question: state.question,
+    counts: hideCounts ? null : state.counts,
+    participantCount: state.participantCount,
+    participantNames: state.participantNames,
+    correctCount: hideCorrect ? null : state.correctCount,
+    goal: state.goal,
+    range: state.range,
+    prize: state.prize,
+    joinUrl: state.joinUrl,
+    joinCode: state.joinCode,
+    closesAt: state.closesAt,
+    result: state.result ? (sanitizePublicValue(state.result) as Record<string, unknown>) : null,
+    winners: state.winners,
+    updatedAt: state.updatedAt,
   };
 }
 

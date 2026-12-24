@@ -46,7 +46,7 @@ function keyOf(url) {
     u.searchParams.delete('lastEventId');
     u.searchParams.sort();
     return u.pathname + '?' + u.searchParams.toString();
-  } catch (e) {
+  } catch {
     return url;
   }
 }
@@ -54,7 +54,7 @@ function keyOf(url) {
 function post(port, msg) {
   try {
     port.postMessage(msg);
-  } catch (e) {
+  } catch {
     /* 닫힌 화면 */
   }
 }
@@ -84,7 +84,7 @@ function dropStream(key, notify) {
   if (s.closeTimer) clearTimeout(s.closeTimer);
   try {
     s.es.close();
-  } catch (e) {
+  } catch {
     /* ignore */
   }
   s.subs.forEach(function (sub) {

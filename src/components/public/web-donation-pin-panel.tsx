@@ -68,6 +68,7 @@ export function WebDonationPinPanel({
   const [amount, setAmount] = React.useState<bigint>(defAmount);
   const [customAmount, setCustomAmount] = React.useState('');
   const [message, setMessage] = React.useState('');
+  const [phone, setPhone] = React.useState('');
 
   /**
    * 후원 멱등키.
@@ -123,42 +124,71 @@ export function WebDonationPinPanel({
     () => (view.expiresAt ? new Date(view.expiresAt).getTime() : 0),
     [view.expiresAt],
   );
-  const [remainMs, setRemainMs] = React.useState(0);
+  const [remainMs, setRemainMs] = React.useState<number | null>(null);
+  const [canceling, setCanceling] = React.useState(false);
+  const [statusWarning, setStatusWarning] = React.useState('');
   const waiting = phase === 'waiting';
+  const pinKey = view.pinKey;
+  const showCountdown = waiting && !view.processing && expiresAtMs > 0;
 
   React.useEffect(() => {
-    if (!waiting || !expiresAtMs) return;
+    if (!showCountdown) return;
     const tick = () => setRemainMs(Math.max(0, expiresAtMs - Date.now()));
     tick();
     const id = setInterval(tick, 500);
     return () => clearInterval(id);
-  }, [waiting, expiresAtMs]);
+  }, [showCountdown, expiresAtMs]);
 
   React.useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || canceling) return;
     let alive = true;
-    const id = setInterval(async () => {
-      const next = await checkWebPinDonationStatus();
-      if (!alive) return;
-      // 대기 상태가 이어지는 동안에는 화면을 갈아끼우지 않는다(카운트다운이 튀지 않도록).
-      if (next.step !== 'waiting') setView(next);
-      else if (next.message) setView((cur) => ({ ...cur, message: next.message }));
-    }, POLL_MS);
+    // 회선이 느릴 때도 한 번에 하나만 조회하고, 일시적인 오류는 다음 조회에서 복구한다.
+    async function poll() {
+      try {
+        const next = await checkWebPinDonationStatus(pinKey);
+        if (!alive) return;
+        setStatusWarning('');
+        if (next.step !== 'waiting') {
+          setView(next);
+          return;
+        }
+        setView((cur) => ({ ...cur, ...next }));
+      } catch {
+        if (!alive) return;
+        setStatusWarning('결제 상태를 확인하지 못했습니다. 잠시 후 자동으로 다시 확인합니다.');
+      }
+      id = setTimeout(poll, POLL_MS);
+    }
+    let id = setTimeout(poll, POLL_MS);
     return () => {
       alive = false;
-      clearInterval(id);
+      clearTimeout(id);
     };
-  }, [waiting]);
+  }, [waiting, pinKey, canceling]);
 
-  const expired = waiting && expiresAtMs > 0 && remainMs <= 0;
-  const mm = String(Math.floor(remainMs / 60000)).padStart(2, '0');
-  const ss = String(Math.floor((remainMs % 60000) / 1000)).padStart(2, '0');
+  const expired = showCountdown && remainMs === 0;
+  const seconds = Math.ceil((remainMs ?? 0) / 1000);
+  const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const ss = String(seconds % 60).padStart(2, '0');
+
+  async function cancelAndRestart() {
+    setCanceling(true);
+    try {
+      const result = await cancelWebPinDonation(pinKey);
+      if (result.canceled) restart();
+      else setStatusWarning('취소 여부를 확인 중입니다. 결제 결과가 나올 때까지 기다려 주세요.');
+    } catch {
+      setStatusWarning('취소 요청을 확인하지 못했습니다. 결제 상태를 다시 확인합니다.');
+    } finally {
+      setCanceling(false);
+    }
+  }
 
   function restart() {
-    // 대기 중인 이전 요청(PIN 문자)을 서버에서 취소한다. 화면만 초기화하면 이전 PIN 링크로도
-    // 결제할 수 있어 두 번 결제될 수 있었다(UI-2). 실패해도 화면 초기화는 진행한다.
-    void cancelWebPinDonation().catch(() => undefined);
     setMessage('');
+    setPhone('');
+    setRemainMs(null);
+    setStatusWarning('');
     setCustomAmount('');
     setAmountMode('preset');
     setAmount(defAmount);
@@ -199,7 +229,7 @@ export function WebDonationPinPanel({
         <>
           {/* 단계 표시 */}
           <div className="mb-4 flex items-center gap-1.5">
-            {(['금액·메시지', '번호 입력', 'PIN 입력', '후원 완료'] as const).map((label, i) => {
+            {(['금액·메시지', '번호 입력', view.confirmLink ? '결제 확인' : 'PIN 입력', '후원 완료'] as const).map((label, i) => {
               const idx =
                 phase === 'compose' ? 0 : phase === 'done' ? 3 : phase === 'waiting' ? 2 : 1;
               const on = i <= idx;
@@ -334,6 +364,9 @@ export function WebDonationPinPanel({
                 <input
                   name="phone"
                   inputMode="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  readOnly={startPending}
                   placeholder="010-1234-5678"
                   required
                   className={inputClass}
@@ -349,7 +382,11 @@ export function WebDonationPinPanel({
               </p>
               <button
                 type="button"
-                onClick={() => setComposeDone(false)}
+                disabled={startPending}
+                onClick={() => {
+                  setView(initial);
+                  setComposeDone(false);
+                }}
                 className="mx-auto block text-[12px] font-semibold text-ink-400 underline-offset-2 hover:underline"
               >
                 금액·메시지 다시 고르기
@@ -374,7 +411,7 @@ export function WebDonationPinPanel({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={restart}
+                  onClick={() => setView(initial)}
                   className="h-11 rounded-xl border border-ink-200 px-4 text-[13px] font-bold text-ink-700"
                 >
                   등록 완료했어요
@@ -391,13 +428,15 @@ export function WebDonationPinPanel({
                   <Smartphone size={22} strokeWidth={1.8} />
                 </span>
                 <p className="mt-2.5 text-[15px] font-extrabold text-ink-900">
-                  PIN 번호 입력 링크를 문자로 발송했습니다
+                  {view.processing ? '결제 결과를 확인하고 있습니다' : view.confirmLink ? '결제 확인 대기 중입니다' : 'PIN 번호 입력 링크를 문자로 발송했습니다'}
                 </p>
-                <p className="mt-1 text-[13px] leading-relaxed text-ink-600">
-                  {view.phoneMasked ? `${view.phoneMasked} 번호로 ` : ''}보낸 문자의 링크를 열어 결제 PIN 을 입력하면
-                  후원이 완료됩니다.
-                </p>
-                {expiresAtMs > 0 ? (
+                {!view.processing && !view.confirmLink && !expired ? (
+                  <p className="mt-1 text-[13px] leading-relaxed text-ink-600">
+                    {view.phoneMasked ? `${view.phoneMasked} 번호로 ` : ''}보낸 문자의 링크를 열어 결제 PIN 을 입력하면
+                    후원이 완료됩니다.
+                  </p>
+                ) : null}
+                {showCountdown && remainMs !== null ? (
                   <span
                     className={cx(
                       'mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-bold tabular-nums',
@@ -416,23 +455,26 @@ export function WebDonationPinPanel({
                 </Notice>
               ) : null}
 
-              {expired ? (
-                <Notice tone="warning" title="링크가 만료됐습니다">
-                  PIN 입력 시간이 지나 후원이 자동 취소됩니다. 결제는 진행되지 않았습니다. 다시 시도해 주세요.
-                </Notice>
+              {statusWarning ? (
+                <Notice tone="warning">{statusWarning}</Notice>
+              ) : expired ? (
+                <Notice tone="neutral">링크 유효시간이 지났습니다. 결제 결과를 확인하고 있습니다.</Notice>
               ) : (
                 <Notice tone="brand">
                   {view.message ?? '문자를 확인하는 동안 이 창을 닫지 마세요. 결제가 완료되면 자동으로 안내됩니다.'}
                 </Notice>
               )}
 
-              <button
-                type="button"
-                onClick={restart}
-                className="mx-auto block text-[12px] font-semibold text-ink-400 underline-offset-2 hover:underline"
-              >
-                처음부터 다시 하기
-              </button>
+              {!view.processing && !view.confirmLink ? (
+                <button
+                  type="button"
+                  disabled={canceling}
+                  onClick={cancelAndRestart}
+                  className="mx-auto block text-[12px] font-semibold text-ink-400 underline-offset-2 hover:underline"
+                >
+                  {canceling ? '요청 취소 중...' : '처음부터 다시 하기'}
+                </button>
+              ) : null}
             </div>
           ) : null}
 

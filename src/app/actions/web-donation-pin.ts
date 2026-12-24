@@ -11,7 +11,7 @@ import { decodePinCookie, encodePinCookie } from '@/server/services/web-pin-cook
 import { env, isLocal } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { issueSecureLink } from '@/server/services/secure-link';
-import { createWebDonation } from '@/server/services/web-donation';
+import { createWebDonation, resolveWebDonationChannel } from '@/server/services/web-donation';
 import { sendMt } from '@/server/services/donation-flow';
 import { expirePinSessionIfStale, cancelPendingPinDonation } from '@/server/services/pin-authorization';
 import * as tpl from '@/server/services/mt-templates';
@@ -38,45 +38,54 @@ const PIN_SEND_WINDOW_SEC = 600;
 const PIN_SEND_MAX = 3;
 const pinSendKey = (ph: string) => `webdon:pinsend:${ph}`;
 
-/** 진행 중인 웹 후원 ID. 상태 조회의 유일한 근거다. */
+/** 같은 브라우저의 다른 탭에서 시작한 후원이 서로의 쿠키를 덮어쓰지 않게 한다. */
 const PIN_COOKIE = 'webdon_pin';
 
-async function setPinCookie(donationId: string) {
+function pinCookieName(pinKey?: string) {
+  // 이전 화면에서 발급한 단일 쿠키는 키 없이 조회할 때만 사용한다.
+  return pinKey === undefined ? PIN_COOKIE : `${PIN_COOKIE}_${pinKey}`;
+}
+
+async function setPinCookie(donationId: string, pinKey: string, ttlSec: number) {
   const jar = await cookies();
-  // 서명된 값만 담는다(PAY-J). 서명 함수는 서버 액션으로 노출되지 않게 별도 모듈에 둔다.
-  jar.set(PIN_COOKIE, encodePinCookie(donationId), {
+  // 조회 키도 함께 서명해 서로 다른 요청의 쿠키 값이 바뀌면 거절한다.
+  jar.set(pinCookieName(pinKey), encodePinCookie(`${pinKey}:${donationId}`), {
     httpOnly: true,
     sameSite: 'lax',
     secure: !isLocal && env.baseUrl.startsWith('https'),
     path: '/',
     // 링크 유효시간이 지난 뒤에도 결과 화면(만료 안내)을 볼 수 있도록 조금 더 길게 잡는다.
-    maxAge: env.payment.pinTtlSec + 600,
+    maxAge: ttlSec + 600,
   });
 }
 
-async function readPinCookie(): Promise<string | null> {
+async function readPinCookie(pinKey?: string): Promise<string | null> {
+  if (pinKey !== undefined && (typeof pinKey !== 'string' || !/^[0-9A-Z]{26}$/.test(pinKey))) return null;
   const jar = await cookies();
-  const raw = jar.get(PIN_COOKIE)?.value ?? null;
-  const id = decodePinCookie(raw);
-  if (raw && !id) logger.warn('웹 PIN 진행 쿠키 서명 불일치 — 무시합니다.');
-  return id;
+  const raw = jar.get(pinCookieName(pinKey))?.value;
+  const value = decodePinCookie(raw);
+  if (raw && !value) logger.warn('웹 PIN 진행 쿠키 서명 불일치 — 무시합니다.');
+  if (!value) return null;
+  if (pinKey === undefined) return value.includes(':') ? null : value;
+  return value.startsWith(`${pinKey}:`) ? value.slice(pinKey.length + 1) : null;
 }
 
 /**
  * [처음부터 다시] — 이 브라우저에서 대기 중인 PIN 후원을 취소한다(UI-2).
  * 쿠키에 담긴 후원만 다루므로 남의 후원을 취소할 수 없다. PIN 을 아직 입력하지 않은 건만 취소된다.
  */
-export async function cancelWebPinDonation(): Promise<{ ok: boolean; canceled: boolean }> {
-  const donationId = await readPinCookie();
+export async function cancelWebPinDonation(pinKey?: string): Promise<{ ok: boolean; canceled: boolean }> {
+  const donationId = await readPinCookie(pinKey);
   if (!donationId) return { ok: true, canceled: false };
   let canceled = false;
   try {
     canceled = await cancelPendingPinDonation(donationId, '후원자가 처음부터 다시 시작해 이전 요청을 취소');
   } catch (e) {
     logger.warn('웹 PIN 후원 취소 실패', { message: (e as Error).message });
+    return { ok: false, canceled: false };
   }
-  const jar = await cookies();
-  jar.delete(PIN_COOKIE);
+  // 이미 승인됐거나 결제 중이면 결과를 계속 조회해야 한다.
+  if (canceled) (await cookies()).delete(pinCookieName(pinKey));
   return { ok: true, canceled };
 }
 
@@ -87,8 +96,12 @@ export interface WebPinState {
   step: WebPinStep;
   message?: string;
   phoneMasked?: string;
-  /** 미가입자의 결제수단 등록 링크 (팝업으로 연다) */
-
+  /** 이 탭에서 발급받은 쿠키를 고르는 키. 키 단독으로는 후원에 접근할 수 없다. */
+  pinKey?: string;
+  /** PIN 승인 후 결제가 진행 중이면 입력 유효시간이 지나도 취소되지 않는다. */
+  processing?: boolean;
+  /** PIN 미지원 결제수단에서 구 확인 링크를 발급한 경우 */
+  confirmLink?: boolean;
   /** PIN 링크 만료 시각 (ISO). 대기 화면 카운트다운에 쓴다. */
   expiresAt?: string;
   /** 결제사 실연동이 아닌 mock 링크인지 */
@@ -99,6 +112,10 @@ export interface WebPinState {
 // ---------------------------------------------------------------- 1) PIN 링크 요청
 
 export async function startWebPinDonation(_prev: WebPinState, formData: FormData): Promise<WebPinState> {
+  // 이 화면에서는 번호 소유 인증을 하지 않는다. 결제 설정이 바뀌어도 즉시 결제로 넘기면 안 된다.
+  if (resolveWebDonationChannel() !== 'PIN') {
+    return { ok: false, step: 'phone', message: '결제 방식이 변경되었습니다. 새로고침 후 다시 진행해 주세요.' };
+  }
   const phoneRaw = String(formData.get('phone') ?? '');
   const creatorId = String(formData.get('creatorId') ?? '');
   const requestId = String(formData.get('requestId') ?? '');
@@ -169,12 +186,16 @@ export async function startWebPinDonation(_prev: WebPinState, formData: FormData
     return { ok: false, step: 'phone', phoneMasked: masked, message: result.message };
   }
 
-  await setPinCookie(result.donationId);
+  const pinKey = newId();
+  const confirmLink = result.status === 'PENDING_CONFIRM';
+  await setPinCookie(result.donationId, pinKey, confirmLink ? env.payment.confirmTtlSec : env.payment.pinTtlSec);
+  if (confirmLink) return { ...await confirmationState(result.donationId, pinKey), phoneMasked: masked };
   logger.info('후원샵 웹 후원 PIN 링크 발송', { phone: masked, donationId: result.donationId });
 
   return {
     ok: true,
     step: 'waiting',
+    pinKey,
     phoneMasked: masked,
     expiresAt: result.pinExpiresAt?.toISOString(),
     mock: result.pinMock,
@@ -226,8 +247,7 @@ async function registerGuide(input: {
     payload: { channel: 'WEB' },
   });
 
-  // 팝업이 차단되거나 창을 닫아도 가입을 이어갈 수 있도록 같은 링크를 문자로도 보낸다.
-  // 문자 발송 실패가 팝업 안내를 막으면 안 되므로 실패는 로그로만 남긴다.
+  // 등록 링크는 문자로만 전달하므로 발송에 실패하면 번호 입력 단계에서 재시도를 안내한다.
   let mtSent = false;
   try {
     mtSent = await sendMt({
@@ -239,16 +259,15 @@ async function registerGuide(input: {
     logger.error('후원샵 웹 가입 안내 문자 발송 실패', { message: (error as Error).message });
   }
 
+  if (!mtSent) {
+    return { ok: false, step: 'phone', message: '결제수단 등록 안내 문자를 보내지 못했습니다. 번호를 확인하고 잠시 후 다시 시도해 주세요.' };
+  }
   return {
     ok: true,
     step: 'register',
     phoneMasked: input.masked,
     // registerUrl 은 일부러 담지 않는다. 위 주석 참고.
-    message:
-      (input.reason ? `${input.reason} ` : '') +
-      (mtSent
-        ? '결제수단 등록이 필요합니다. 등록 링크를 문자로 보냈습니다. 등록을 마친 뒤 이 창에서 다시 후원해 주세요.'
-        : '결제수단 등록이 필요합니다. 잠시 뒤 도착하는 등록 안내 문자의 링크로 등록을 마친 뒤 이 창에서 다시 후원해 주세요.'),
+    message: (input.reason ? `${input.reason} ` : '') + '등록 링크를 문자로 보냈습니다. 등록을 마치면 이 창에서 후원을 이어갈 수 있습니다.',
   };
 }
 
@@ -264,14 +283,36 @@ const PAID_STATUSES = [
   'SETTLED',
 ];
 
+/** 구 확인 링크도 발급된 뒤에는 실제 승인·만료 결과가 나올 때까지 대기한다. */
+async function confirmationState(donationId: string, pinKey?: string): Promise<WebPinState> {
+  const link = await prisma.secureLink.findUnique({
+    where: { donationId },
+    select: { expiresAt: true, usedAt: true, donation: { select: { mtStatus: true } } },
+  });
+  const processing = Boolean(link?.usedAt);
+  return {
+    ok: true,
+    step: 'waiting',
+    pinKey,
+    confirmLink: true,
+    processing,
+    expiresAt: link?.expiresAt.toISOString(),
+    message: processing
+      ? '결제를 진행하고 있습니다.'
+      : link?.donation?.mtStatus === 'SENT'
+        ? '문자에 있는 확인 링크에서 후원 금액을 확인한 뒤 결제해 주세요.'
+        : '확인 문자 발송을 확인하지 못했습니다. 문자가 오지 않으면 링크 만료 후 다시 시도해 주세요.',
+  };
+}
+
 /**
  * 대기 화면 폴링.
  *
  * 조회 대상은 HttpOnly 쿠키에 담긴 후원 ID 뿐이다. 클라이언트가 후원 ID 를 보내
  * 남의 거래 상태를 들여다보는 일이 생기지 않는다.
  */
-export async function checkWebPinDonationStatus(): Promise<WebPinState> {
-  const donationId = await readPinCookie();
+export async function checkWebPinDonationStatus(pinKey?: string): Promise<WebPinState> {
+  const donationId = await readPinCookie(pinKey);
   if (!donationId) {
     return { ok: false, step: 'phone', message: '진행 중인 후원이 없습니다. 처음부터 다시 시도해 주세요.' };
   }
@@ -301,16 +342,17 @@ export async function checkWebPinDonationStatus(): Promise<WebPinState> {
     };
   }
 
+  if (donation.status === 'PENDING_CONFIRM') return confirmationState(donationId, pinKey);
   if (donation.status === 'PENDING_PIN' || donation.status === 'PENDING_PAYMENT') {
+    const processing = donation.status === 'PENDING_PAYMENT' || donation.pinSession?.status === 'COMPLETED';
     return {
       ok: true,
       step: 'waiting',
+      pinKey,
+      processing,
       expiresAt: donation.pinSession?.expiresAt.toISOString(),
       mock: donation.pinSession?.mock,
-      message:
-        donation.status === 'PENDING_PAYMENT'
-          ? 'PIN 인증이 확인되어 결제를 진행하고 있습니다.'
-          : undefined,
+      message: processing ? '결제를 진행하고 있습니다.' : undefined,
     };
   }
 

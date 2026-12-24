@@ -6,7 +6,7 @@ import { kv } from '@/server/redis';
 import { getSessionUser } from '@/server/auth';
 import { newId } from '@/lib/id';
 import { encrypt, maskPhone } from '@/lib/crypto';
-import { claimGuestInquiry } from '@/server/services/inquiry';
+import { INQUIRY_GUEST_COOKIE as GUEST_COOKIE, claimGuestInquiry } from '@/server/services/inquiry';
 import { notifySuperAdmins } from '@/server/services/notifications';
 import { clientIpFrom } from '@/server/rate-limit';
 
@@ -19,9 +19,6 @@ import { clientIpFrom } from '@/server/rate-limit';
  * - /support 의 접수 폼(Report)과 별개인 실시간 채팅형 문의다.
  */
 
-// 'use server' 파일은 async 함수만 export 할 수 있으므로 상수는 내부에만 둔다.
-// (API 라우트 src/app/api/inquiry/route.ts 와 동일한 값을 사용해야 한다)
-const GUEST_COOKIE = 'donaido_inquiry';
 const RATE_WINDOW_SEC = 600;
 const RATE_MAX = 10;
 
@@ -78,7 +75,7 @@ export async function sendInquiryMessage(
 
     // 게스트로 접수했던 스레드가 있으면 로그인 계정으로 승계한다 (답변 유실 방지).
     if (user && cookieToken) {
-      await claimGuestInquiry(user.id, cookieToken).catch(() => null);
+      await claimGuestInquiry(user.id, cookieToken);
       jar.delete(GUEST_COOKIE);
     }
 

@@ -28,7 +28,9 @@ vi.mock('next/navigation', () => ({
 import { prisma } from '@/server/db';
 import { newId } from '@/lib/id';
 import { encrypt, generateToken, phoneHash, maskPhone, tokenHash } from '@/lib/crypto';
-import { SESSION_COOKIE } from '@/server/auth';
+import { hashPassword, SESSION_COOKIE } from '@/server/auth';
+import { POST as postLogin } from '@/app/api/auth/login/route';
+import { POST as postLogout } from '@/app/api/auth/logout/route';
 import { resetDb, seedBasics, type Fixture } from './helpers';
 import {
   createAdminInvite,
@@ -443,6 +445,30 @@ describe('SEC-G 문의의 거래번호는 존재 여부를 드러내지 않고, 
 
 // ───────────────────── CSRF ─────────────────────
 
+describe('로그인 폼의 이동 주소', () => {
+  it('서버 내부 주소와 브라우저 주소가 달라도 세션을 발급한 출처로 돌아간다', async () => {
+    const base = 'http://127.0.0.1:3025';
+    const post = (action: string, data: Record<string, string>) => new Request(`${ORIGIN}/api/auth/${action}`, {
+      method: 'POST',
+      headers: { origin: base, host: '127.0.0.1:3025' },
+      body: new URLSearchParams(data),
+    });
+    const email = 'return-path@test.local';
+    const password = 'form-return-test';
+    const user = await makeUser({ role: 'DONOR', email });
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
+    const invalid = await postLogin(post('login', { email, password: '', next: '//other.test' }));
+    expect(invalid.headers.get('location')).toBe('/login?error=required');
+    const success = await postLogin(post('login', { email, password, next: '/my/payments?page=2' }));
+    expect(success.status).toBe(303);
+    expect(success.headers.get('location')).toBe('/my/payments?page=2');
+    expect(mocks.jar.has(SESSION_COOKIE)).toBe(true);
+    const logout = await postLogout(post('logout', { next: '/c/TOR-8K2M' }));
+    expect(logout.headers.get('location')).toBe('/c/TOR-8K2M');
+    expect(mocks.jar.has(SESSION_COOKIE)).toBe(false);
+  });
+});
+
 describe('CSRF 쿠키 인증 상태 변경 라우트는 다른 출처를 거절한다', () => {
   const req = (url: string, method: string, origin?: string) =>
     new Request(`${ORIGIN}${url}`, {
@@ -464,6 +490,18 @@ describe('CSRF 쿠키 인증 상태 변경 라우트는 다른 출처를 거절�
     expect(cross.status).toBe(403);
     const same = await notificationsPatch(req('/api/notifications', 'PATCH', ORIGIN));
     expect(same.status).not.toBe(403);
+  });
+
+  it('알림 PATCH는 객체가 아닌 본문과 빈 식별값을 400으로 처리한다', async () => {
+    const donor = await makeUser({ role: 'DONOR' });
+    await loginAs(donor.id);
+    const patch = (body: string) => notificationsPatch(new Request(`${ORIGIN}/api/notifications`, {
+      method: 'PATCH', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body,
+    }));
+    for (const body of ['null', '[]', '{', '{"id":" "}', '{"id":42}']) {
+      expect((await patch(body)).status).toBe(400);
+    }
+    expect((await patch('{"all":true}')).status).toBe(200);
   });
 
   it('오버레이 배치·게임 컨트롤 POST 도 다른 출처는 403', async () => {

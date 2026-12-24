@@ -148,7 +148,6 @@ export async function updatePlatformTtsSetting(_prev: AdminActionState, fd: Form
  * 합성 결과는 버린다(오디오를 화면으로 돌려주지 않는다).
  */
 // 입력값이 없는 액션이지만 서버 액션 시그니처는 (prev, formData) 로 고정이라 두 자리를 남긴다.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function testPlatformTts(_prev: AdminActionState, _fd: FormData): Promise<AdminActionState> {
   return run(async () => {
     const platform = await getPlatformTtsRuntime();

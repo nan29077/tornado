@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { firstQueryValue as first } from '@/lib/page-query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowDown, ArrowRight, Clapperboard, Radio, SearchX } from '@/components/brand/icons';
@@ -20,10 +21,6 @@ export const metadata: Metadata = {
 
 const PAGE = 24;
 const MAX = 240;
-
-function first(v: string | string[] | undefined): string {
-  return (Array.isArray(v) ? v[0] : v) ?? '';
-}
 
 export default async function VideosPage({
   searchParams,

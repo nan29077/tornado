@@ -42,10 +42,9 @@ export async function POST(req: Request) {
   // (로그인 페이지의 ERROR_MESSAGES 키와 맞춘다: required / ratelimit / invalid / suspended)
   const fail = (code: 'required' | 'ratelimit' | 'invalid' | 'suspended', message: string, status: number) => {
     if (isForm) {
-      const url = new URL('/login', req.url);
-      url.searchParams.set('error', code);
-      if (nextPath) url.searchParams.set('next', nextPath);
-      return NextResponse.redirect(url, 303);
+      const query = new URLSearchParams({ error: code });
+      if (nextPath) query.set('next', nextPath);
+      return new Response(null, { status: 303, headers: { Location: `/login?${query}` } });
     }
     return NextResponse.json({ ok: false, message }, { status });
   };
@@ -97,7 +96,9 @@ export async function POST(req: Request) {
 
   const home = user.role === 'ADMIN' ? '/admin' : user.role === 'CREATOR' ? '/studio' : '/my';
   const redirect = nextPath ?? home;
-  if (isForm) return NextResponse.redirect(new URL(redirect, req.url), 303);
+  // Next 서버가 만든 req.url은 127.0.0.1을 localhost로 바꾸기도 한다.
+  // 세션 쿠키를 받은 주소에서 그대로 열도록 검증된 내부 경로만 돌려준다.
+  if (isForm) return new Response(null, { status: 303, headers: { Location: redirect } });
   return NextResponse.json({ ok: true, redirect });
 }
 

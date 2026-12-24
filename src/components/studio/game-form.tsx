@@ -287,7 +287,7 @@ export function GameForm({
             </Field>
             <ChoiceField
               values={(value.config.choices as string[]) ?? []}
-              onChange={(choices) => setConfig({ choices })}
+              onChange={setConfig}
             />
           </>
         ) : null}
@@ -305,9 +305,8 @@ export function GameForm({
             </Field>
             <ChoiceField
               values={(value.config.choices as string[]) ?? []}
-              onChange={(choices) => setConfig({ choices })}
+              onChange={setConfig}
               answerIndex={Number(value.config.answerIndex ?? 0)}
-              onAnswer={(answerIndex) => setConfig({ answerIndex })}
             />
             <Field label="보상 (선택)">
               <Input
@@ -560,26 +559,25 @@ function ChoiceField({
   values,
   onChange,
   answerIndex,
-  onAnswer,
 }: {
   values: string[];
-  onChange: (v: string[]) => void;
+  onChange: (patch: { choices?: string[]; answerIndex?: number }) => void;
   answerIndex?: number;
-  onAnswer?: (i: number) => void;
 }) {
   const rows = values.length > 0 ? values : ['', ''];
   return (
     <div>
       <p className="mb-1.5 text-[13px] font-semibold text-ink-700">
-        선택지{onAnswer ? ' (정답을 골라 주세요)' : ''}
+        선택지{answerIndex !== undefined ? ' (정답을 골라 주세요)' : ''}
       </p>
       <div className="space-y-2">
         {rows.map((v, i) => (
           <div key={i} className="flex items-center gap-2">
-            {onAnswer ? (
+            {answerIndex !== undefined ? (
               <button
                 type="button"
-                onClick={() => onAnswer(i)}
+                onClick={() => onChange({ answerIndex: i })}
+                aria-pressed={answerIndex === i}
                 className={cx(
                   'grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-[13px] font-black',
                   answerIndex === i
@@ -600,23 +598,19 @@ function ChoiceField({
               onChange={(e) => {
                 const next = [...rows];
                 next[i] = e.target.value;
-                onChange(next);
+                onChange({ choices: next });
               }}
+              aria-label={`${String.fromCharCode(65 + i)} 선택지`}
               maxLength={24}
             />
             <button
               type="button"
               onClick={() => {
-                onChange(rows.filter((_, idx) => idx !== i));
-                /**
-                 * 선택지를 지우면 **정답 번호도 따라 움직여야 한다.**
-                 *
-                 * 예전에는 목록만 줄이고 answerIndex 를 그대로 두었다. C 가 정답인 상태에서
-                 * B 를 지우면 번호 2 가 그대로 남아 정답이 옛 D(새 C)로 **조용히 바뀌었다.**
-                 * 서버는 범위를 벗어난 값만 거부하므로 범위 안에서 어긋난 정답은 그대로
-                 * 저장되고, 방송에서 엉뚱한 답이 정답으로 발표된다.
-                 */
-                if (onAnswer && answerIndex !== undefined) onAnswer(answerIndexAfterRemove(answerIndex, i));
+                // 같은 렌더의 config 를 두 번 수정하면 정답 갱신이 선택지 삭제를 덮어쓴다.
+                const choices = rows.filter((_, idx) => idx !== i);
+                onChange(answerIndex === undefined
+                  ? { choices }
+                  : { choices, answerIndex: answerIndexAfterRemove(answerIndex, i) });
               }}
               disabled={rows.length <= 2}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-ink-200 text-ink-400 disabled:opacity-40"
@@ -628,14 +622,14 @@ function ChoiceField({
         ))}
       </div>
       {/* GM-B: 비어 있는 칸은 저장할 때 빠지므로 정답이 될 수 없다. 서버도 같은 이유로 거절한다. */}
-      {onAnswer && answerIndex !== undefined && rows.some((r) => r.trim()) && !(rows[answerIndex] ?? '').trim() ? (
+      {answerIndex !== undefined && rows.some((r) => r.trim()) && !(rows[answerIndex] ?? '').trim() ? (
         <p className="mt-1.5 text-[12px] font-semibold text-danger-600">
           정답으로 고른 선택지가 비어 있습니다. 내용을 입력하거나 다른 정답을 골라 주세요.
         </p>
       ) : null}
       <button
         type="button"
-        onClick={() => onChange([...rows, ''])}
+        onClick={() => onChange({ choices: [...rows, ''] })}
         disabled={rows.length >= MAX_CHOICES}
         className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-2 text-[13px] font-bold text-ink-700 disabled:opacity-40"
       >

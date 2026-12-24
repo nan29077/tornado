@@ -86,13 +86,14 @@ try {
 
   for (const path of menuHrefs) {
     // 화면 수가 많아 networkidle 대신 본문 렌더까지만 기다린다(dev 첫 컴파일 대비 여유 timeout).
-    await p.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    const response = await p.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
     await p.waitForSelector('h1', { timeout: 90_000 }).catch(() => {});
     const t = await bodyText(p);
-    const alive = t.length > 200 && !t.includes('Application error') && !t.includes('Internal Server Error');
+    const alive = response?.ok() && t.length > 200 && !t.includes('Application error') && !t.includes('Internal Server Error');
     const title = TITLES[path];
     const okTitle = title ? t.includes(title) : (await p.locator('h1').count()) > 0;
-    r.ok(`${path}${title ? ' — ' + title : ''}`, alive && okTitle, alive ? '제목 불일치' : '화면이 비었거나 오류');
+    const detail = !alive ? `화면이 비었거나 오류 (HTTP ${response?.status() ?? '-'})` : !okTitle ? '제목 불일치' : '';
+    r.ok(`${path}${title ? ' — ' + title : ''}`, alive && okTitle, detail);
   }
 
   // ══════════════ 3. 한도 정책 ══════════════

@@ -24,6 +24,7 @@ const SCRIPTS = [
   ['round10', '알림 · 정산주기 · 공휴일 · 오버레이'],
   ['gap', '기기별 안내 · 모의 고지 · 공개 페이지'],
   ['studio', '유튜브 · 오버레이 · 스트림 · 설정'],
+  ['studio-regression', '음성 설정 복원 · 게임 켜기와 끄기 · 퀴즈 정답 유지'],
   ['admin', '관리자 전 화면 스모크 · 한도 정책'],
   // (2026-11-19 7차 점검) 새 기능 시뮬레이션도 전체 실행에 포함한다
   ['engage', '팬투표 · 팬챗 · 1:1 채팅'],
@@ -56,16 +57,21 @@ await assertServerUp();
 console.log(`대상 서버: ${BASE}`);
 console.log(`실행 대상 ${targets.length}종${reseed ? ' (스크립트마다 DB 재시드)' : ' (재시드 없음)'}\n`);
 
-const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const run = (cmd, args) => spawnSync(cmd, args, { cwd: path.join(HERE, '..'), stdio: 'inherit', shell: process.platform === 'win32' });
+// Windows에서 셸을 거치면 'C:\Program Files\nodejs'와 공백이 있는 프로젝트 경로가 잘린다.
+const root = path.join(HERE, '..');
+const run = (script) => {
+  const result = spawnSync(process.execPath, [script], { cwd: root, stdio: 'inherit', shell: false });
+  if (result.error) console.error(`[실행 실패] ${script}: ${result.error.message}`);
+  return result;
+};
 
 const summary = [];
 for (const [key, title, opts = {}] of targets) {
   if (reseed && !opts.keepData) {
     console.log(`\n[${key}] DB 초기화·재시드`);
-    const reset = run(npmCmd, ['run', 'db:reset']);
-    const seed = run(npmCmd, ['run', 'db:seed']);
-    if (reset.status !== 0 || seed.status !== 0) {
+    const reset = run(path.join(root, 'tools', 'db-reset.mjs'));
+    // db:reset은 마이그레이션과 시드까지 수행한다. 실패한 DB에 시드를 따로 실행하지 않는다.
+    if (reset.status !== 0) {
       console.error(`[${key}] 재시드 실패 — 건너뜁니다.`);
       summary.push({ key, title, status: 'SKIP' });
       continue;
@@ -80,7 +86,7 @@ for (const [key, title, opts = {}] of targets) {
     }
   }
   console.log(`\n════════ ${key} — ${title} ════════`);
-  const res = run(process.execPath, [path.join(HERE, `${key}-e2e.mjs`)]);
+  const res = run(path.join(HERE, `${key}-e2e.mjs`));
   summary.push({ key, title, status: res.status === 0 ? 'PASS' : 'FAIL' });
 }
 

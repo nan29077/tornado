@@ -176,7 +176,6 @@ export const kakaoPaymentAdapter: PaymentAdapter = {
   async createRegistrationSession({
     donorRef,
     returnUrl,
-    notifyUrl,
     method = 'ACCOUNT',
     donorId,
   }): Promise<ProviderResult<RegistrationSession>> {

@@ -5,6 +5,7 @@ import { DonationReply } from '@/components/public/donation-reply';
 import { requireDonorContext, NO_DONOR_TITLE, NO_DONOR_DESC } from '@/components/my/donor';
 import { prisma } from '@/server/db';
 import { formatWon, formatNumber } from '@/lib/money';
+import { historyPage } from '@/lib/page-query';
 import { formatKst } from '@/lib/datetime';
 import { donationStatusLabel, refundStatusLabel } from '@/lib/labels';
 import type { DonationStatus } from '@/generated/prisma/enums';
@@ -48,11 +49,9 @@ const REFUNDABLE: DonationStatus[] = [
 export default async function MyDonationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }) {
   const { donorId } = await requireDonorContext('/my');
-  const sp = await searchParams;
-  const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1);
 
   if (!donorId) {
     return (
@@ -67,12 +66,13 @@ export default async function MyDonationsPage({
     );
   }
 
-  const [total, donations, paidAgg] = await Promise.all([
-    prisma.donation.count({ where: { donorId } }),
+  const [sp, total] = await Promise.all([searchParams, prisma.donation.count({ where: { donorId } })]);
+  const { page, lastPage, skip } = historyPage(sp.page, total, PAGE_SIZE);
+  const [donations, paidAgg] = await Promise.all([
     prisma.donation.findMany({
       where: { donorId },
-      orderBy: { receivedAt: 'desc' },
-      skip: (page - 1) * PAGE_SIZE,
+      orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+      skip,
       take: PAGE_SIZE,
       select: {
         id: true,
@@ -97,8 +97,6 @@ export default async function MyDonationsPage({
       _count: { _all: true },
     }),
   ]);
-
-  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="space-y-4">

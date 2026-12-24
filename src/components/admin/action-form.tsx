@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Button, Notice, cx } from '@/components/ui';
+import { Button, Notice, cx, selectResetKey } from '@/components/ui';
 import { initialAdminState, type AdminActionState } from './state';
 import { useKeepFormValuesOnError } from '@/components/ui/keep-form-values';
 
@@ -299,6 +299,7 @@ export function SelectActionForm({
       {extra}
       <div className="flex items-center gap-1.5">
         <select
+          key={selectResetKey({ defaultValue })}
           name={name}
           aria-label={ariaLabel ?? name}
           defaultValue={defaultValue}

@@ -1,6 +1,5 @@
 'use server';
 
-import { prisma } from '@/server/db';
 import { kv } from '@/server/redis';
 import { consumeIpRateLimit } from '@/server/rate-limit';
 import { newId } from '@/lib/id';

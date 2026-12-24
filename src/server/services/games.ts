@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma, withAdvisoryLock } from '@/server/db';
 import { isOpenCreator } from '@/server/services/creator-open';

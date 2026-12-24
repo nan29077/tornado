@@ -68,14 +68,39 @@ export function SupportWidget({
       };
       setMessages(data.messages);
       setStatus(data.status);
-      // 창이 열려 있으면 방금 읽은 것이므로 배지를 지운다.
-      setUnread(open && tab === 'chat' ? 0 : (data.unread ?? 0));
+      setUnread(data.unread ?? 0);
     } catch {
       /* 네트워크 오류는 다음 폴링에서 회복 */
     } finally {
       setLoading(false);
     }
-  }, [open, tab]);
+  }, []);
+
+  // 배지 조회와 읽음 처리를 구분한다. 조회 후 도착한 답변이나 숨은 탭의 답변은 건드리지 않는다.
+  React.useEffect(() => {
+    if (!open || tab !== 'chat' || !unread) return;
+    const ids = messages.filter((m) => m.sender === 'ADMIN').map((m) => m.id);
+    let stopped = false;
+    const markRead = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch('/api/inquiry', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        });
+        if (!stopped && res.ok) setUnread(0);
+      } catch {
+        /* 다음 조회 때 다시 시도한다 */
+      }
+    };
+    void markRead();
+    document.addEventListener('visibilitychange', markRead);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', markRead);
+    };
+  }, [messages, open, tab, unread]);
 
   // 채팅 탭이 열려 있는 동안 15초 간격 폴링
   React.useEffect(() => {

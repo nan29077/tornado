@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { firstQueryValue } from '@/lib/page-query';
 import { ShieldAlert, Clock } from '@/components/brand/icons';
 import { PublicShell } from '@/components/layout/public-shell';
 import { PageHeader } from '@/components/public/page-header';
@@ -14,10 +15,10 @@ export const metadata: Metadata = {
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tx?: string }>;
+  searchParams: Promise<{ tx?: string | string[] }>;
 }) {
   const sp = await searchParams;
-  const tx = (sp.tx ?? '').slice(0, 64);
+  const tx = firstQueryValue(sp.tx).trim().slice(0, 64);
 
   return (
     <PublicShell>

@@ -1,5 +1,12 @@
 import 'dotenv/config';
 
+// 각 파일이 끝나면 전체 테이블을 비운다. Vitest를 직접 실행해 .env의 DB를 건드리지 않게 한다.
+const testPort = process.env.PGLITE_PORT;
+if (!testPort || process.env.PGLITE !== '1' ||
+    process.env.DATABASE_URL !== `postgresql://postgres:postgres@127.0.0.1:${testPort}/postgres`) {
+  throw new Error('격리된 테스트 DB가 필요합니다. npm test 또는 npm run test:watch로 실행하세요.');
+}
+
 // 테스트는 항상 mock 어댑터와 로컬 암호화를 사용한다.
 process.env.PAYMENT_PROVIDER = 'mock';
 process.env.MO_PROVIDER = 'mock';
@@ -32,9 +39,7 @@ process.env.EMMA_ID = ''; // 이중화 미사용 → em_smt_tran.emma_id 는 공
 // 연결 풀이 2개 이상이면 동시 요청의 트랜잭션·prepared statement 가 서로 섞여
 // "방금 만든 행을 찾을 수 없음", "bind message supplies N parameters" 같은 오류가 난다.
 // PGlite 를 대상으로 할 때는 연결을 1개로 고정해 실제 PostgreSQL 과 같은 결과를 보장한다.
-const pglitePort = process.env.PGLITE_PORT ?? '5433';
-const isPglite = process.env.PGLITE === '1' || (process.env.DATABASE_URL ?? '').includes(`:${pglitePort}/`);
-if (isPglite) process.env.DB_POOL_MAX = '1';
+process.env.DB_POOL_MAX = '1';
 
 // 테스트가 끝난 뒤 개발 DB 에 테스트 잔여 데이터를 남기지 않는다.
 import { afterAll } from 'vitest';

@@ -172,6 +172,9 @@ export async function checkoutAction(_p: ShopActionState, fd: FormData): Promise
     const user = await member();
     const limited = await consumeIpRateLimit('shop-checkout', 10, 60);
     if (!limited.ok) throw new Error('잠시 후 다시 시도해 주세요.');
+    if (str(fd, 'agree') !== 'on') throw new Error('주문 내용 확인 및 결제 진행에 동의해 주세요.');
+    const expectedTotal = str(fd, 'expectedTotal');
+    if (!/^\d{1,15}$/.test(expectedTotal)) throw new Error('새로고침 후 결제 금액을 다시 확인해 주세요.');
     const ids = fd.getAll('cartItemId').map(String).filter(Boolean);
     let address: AddressInput;
     const addressId = str(fd, 'addressId');
@@ -182,11 +185,10 @@ export async function checkoutAction(_p: ShopActionState, fd: FormData): Promise
       address = { recipient: a.recipient, phone: a.phone, zipcode: a.zipcode, address1: a.address, address2: null };
     } else {
       address = addressFrom(fd);
-      if (str(fd, 'saveAddress') === 'on') await saveMemberAddress(user.id, address).catch(() => undefined);
     }
-    if (str(fd, 'agree') !== 'on') throw new Error('주문 내용 확인 및 결제 진행에 동의해 주세요.');
-    const r = await placeOrder({ id: user.id, name: user.name }, { cartItemIds: ids, address, memo: str(fd, 'memo') });
+    const r = await placeOrder({ id: user.id, name: user.name }, { cartItemIds: ids, address, memo: str(fd, 'memo'), expectedTotal: BigInt(expectedTotal) });
     if (!r.ok) throw new Error(r.message ?? '주문하지 못했습니다.');
+    if (!addressId && str(fd, 'saveAddress') === 'on') await saveMemberAddress(user.id, address).catch(() => undefined);
     revalidatePath('/my/orders');
     const code = str(fd, 'shopCode');
     if (code) await attributeFanByCreatorCode(user.id, code);

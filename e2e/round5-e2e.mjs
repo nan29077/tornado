@@ -55,7 +55,7 @@ try {
   );
 
   // ── 3. 각 메뉴 href 와 실제 이동
-  for (const [label, href, title] of MENUS) {
+  for (const [label, href] of MENUS) {
     const linkCount = await page.locator(`aside a[href="${href}"]`).count();
     r.ok(`메뉴 링크 존재: ${label} → ${href}`, linkCount > 0);
   }

@@ -136,7 +136,7 @@ export async function submitSupportRequest(
   try {
     // 게스트로 남긴 스레드가 있으면 먼저 계정으로 승계한다 (같은 사람 문의가 쪼개지지 않게).
     if (user && cookieToken) {
-      await claimGuestInquiry(user.id, cookieToken).catch(() => null);
+      await claimGuestInquiry(user.id, cookieToken);
       jar.delete(INQUIRY_GUEST_COOKIE);
     }
 

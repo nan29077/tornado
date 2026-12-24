@@ -197,7 +197,7 @@ export default async function StudioOverlayPage({ searchParams }: { searchParams
       <div className="space-y-5">
         <OverlayTabs active={tab} />
         {tab === 'game' ? (
-          <GameStudio creatorId={creatorId} layout={gameLayout} />
+          <GameStudio creatorId={creatorId} layout={gameLayout} configured={Boolean(setting)} />
         ) : (
           <>
             <OverlayQuickSettings

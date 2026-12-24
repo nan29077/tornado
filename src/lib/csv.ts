@@ -14,7 +14,6 @@
  *  - `" , \r \n` 이 들어 있으면 따옴표로 감싸고 `"` 는 `""` 로 이스케이프한다.
  *  - 탭·줄바꿈을 뺀 제어문자는 지운다.
  */
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const NUMERIC = /^-?\d+(\.\d+)?$/;
 const FORMULA_START = /^[=+\-@\t\r]/;

@@ -5,10 +5,13 @@ import { newId } from '@/lib/id';
 import { applyRate, percentToRate } from '@/server/services/shop/config';
 import { resolveReferralRate } from '@/server/services/shop/commission';
 import { parseProductForm, parseVariantLines, saveProduct } from '@/server/services/shop/catalog';
-import { addToCart, autoConfirmOrders, confirmOrder, groupShippingFee, markShipped, placeOrder, processClaim, requestClaim } from '@/server/services/shop/orders';
+import { addToCart, autoConfirmOrders, confirmOrder, groupShippingFee, listCart, markShipped, placeOrder, processClaim, requestClaim, updateCartQuantity } from '@/server/services/shop/orders';
 import { applyTrackingCsv, createPurchaseOrders, parseCsvLine, purchaseOrderCsv } from '@/server/services/shop/purchase-orders';
+import { checkoutAction } from '@/app/actions/shop';
+import { getShopPaymentAdapter } from '@/server/adapters/shop-payment';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/server/auth', () => ({ getSessionUser: async () => ({ ...buyer, role: 'DONOR' }) }));
 
 /**
  * 도네이도 샵 상품·주문 (2026-11-17)
@@ -84,6 +87,77 @@ describe('레퍼럴 수익률 우선순위', () => {
 });
 
 describe('주문·결제', () => {
+  it('주문서 동의와 표시 금액이 일치해야 결제하고 새 배송지도 한 번만 저장한다', async () => {
+    const p = await adminProduct(10000n, 5);
+    await addToCart(buyer.id, fx.creatorId, p.id, p.variants[0].id, 1);
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(ADDR)) fd.set(k, v);
+    fd.set('cartItemId', (await cartIds())[0]);
+    fd.set('saveAddress', 'on');
+    fd.set('expectedTotal', '13000');
+    const submit = () => checkoutAction({ ok: false }, fd);
+    expect((await submit()).message).toMatch(/동의/);
+    expect(await prisma.memberAddress.count()).toBe(0);
+
+    fd.set('agree', 'on');
+    await addToCart(buyer.id, fx.creatorId, p.id, p.variants[0].id, 1);
+    for (const amount of ['13000', '', '23000원']) {
+      fd.set('expectedTotal', amount);
+      expect((await submit()).message).toMatch(/금액/);
+    }
+    expect(await prisma.memberAddress.count()).toBe(0);
+    expect(await prisma.shopPayment.count()).toBe(0);
+    expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(5);
+
+    fd.set('expectedTotal', '23000');
+    await expect(submit()).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT') });
+    expect(await prisma.memberAddress.count()).toBe(1);
+    expect(await prisma.shopPayment.findFirstOrThrow()).toMatchObject({ status: 'PAID', amount: 23000n });
+  });
+
+  it('전시를 해제하거나 차단한 상품은 장바구니에서 결제 대상으로 표시하지 않는다', async () => {
+    const p = await adminProduct();
+    await addToCart(buyer.id, fx.creatorId, p.id, p.variants[0].id, 1);
+    const where = { creatorId_productId: { creatorId: fx.creatorId, productId: p.id } };
+    for (const [active, blocked] of [[false, false], [true, true], [true, false]]) {
+      await prisma.creatorProduct.update({ where, data: { active, blocked } });
+      expect((await listCart(buyer.id))[0]).toMatchObject({ sellable: active && !blocked, shopOpen: true });
+    }
+    await prisma.creatorProduct.delete({ where });
+    expect((await listCart(buyer.id))[0].sellable).toBe(false);
+  });
+
+  it('재고가 충분해도 동일한 장바구니의 동시 결제는 한 번만 승인한다', async () => {
+    const p = await adminProduct(10000n, 5);
+    await addToCart(buyer.id, fx.creatorId, p.id, p.variants[0].id, 1);
+    const input = { cartItemIds: await cartIds(), address: ADDR };
+    const results = await Promise.all([placeOrder(buyer, input), placeOrder(buyer, input)]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(await prisma.shopPayment.count({ where: { userId: buyer.id } })).toBe(1);
+    expect(await prisma.shopOrder.count({ where: { userId: buyer.id } })).toBe(1);
+    expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(4);
+  });
+
+  it('승인 대기 중에는 중복 주문을 막고 다른 탭에서 수정한 항목을 지우지 않는다', async () => {
+    const p = await adminProduct(10000n, 5);
+    await addToCart(buyer.id, fx.creatorId, p.id, p.variants[0].id, 1);
+    const input = { cartItemIds: await cartIds(), address: ADDR };
+    const approve = vi.spyOn(getShopPaymentAdapter(), 'approve').mockImplementationOnce(async ({ paymentNo }) => {
+      const duplicate = await placeOrder(buyer, input);
+      expect(duplicate).toMatchObject({ ok: false, message: expect.stringContaining('결제 중') });
+      await updateCartQuantity(buyer.id, input.cartItemIds[0], 2);
+      return { ok: true, providerTx: `MOCK-${paymentNo}` };
+    });
+    try {
+      const result = await placeOrder(buyer, input);
+      expect(result.ok, result.message).toBe(true);
+      expect(approve).toHaveBeenCalledTimes(1);
+      expect((await listCart(buyer.id))[0]).toMatchObject({ quantity: 2 });
+    } finally {
+      approve.mockRestore();
+    }
+  });
+
   it('결제 성공: 재고 차감·레퍼럴 대기·장바구니 비움, 재고 초과는 담기지 않음', async () => {
     const p = await adminProduct(10000n, 3);
     await expect(addToCart(buyer.id, fx.creatorId, p.id, p.variants[0].id, 4)).rejects.toThrow(/재고가 부족/);

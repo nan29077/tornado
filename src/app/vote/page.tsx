@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { firstQueryValue } from '@/lib/page-query';
 import Link from 'next/link';
 import { Award, Clock3, Search, Sparkles, Ticket, Trophy } from '@/components/brand/icons';
 import { PublicShell } from '@/components/layout/public-shell';
@@ -28,17 +29,18 @@ export const metadata: Metadata = {
   description: '좋아하는 크리에이터에게 팬투표하세요. 실시간 · 일간 · 주간 · 월간 · 왕중왕 랭킹.',
 };
 
-type SP = Promise<{ p?: string; q?: string; vote?: string; cat?: string }>;
+type SP = Promise<{ p?: string | string[]; q?: string | string[]; vote?: string | string[]; cat?: string | string[] }>;
 
 export default async function VotePage({ searchParams }: { searchParams: SP }) {
   await ensureDemoData();
   const sp = await searchParams;
-  const tab = resolveRankingTab(sp.p);
-  const q = (sp.q ?? '').trim().slice(0, 40);
+  const tab = resolveRankingTab(firstQueryValue(sp.p));
+  const q = firstQueryValue(sp.q).trim().slice(0, 40);
   const user = await getSessionUser().catch(() => null);
   const viewer = await getVoteViewer(user?.id);
   // 카테고리별 랭킹: 한 표가 전체 랭킹과 그 크리에이터의 카테고리 랭킹에 함께 들어간다 (왕중왕전은 회차 후보끼리라 제외)
-  const cat = tab !== 'champion' && (CONTENT_CATEGORY_SLUGS as string[]).includes(sp.cat ?? '') ? (sp.cat as string) : null;
+  const category = firstQueryValue(sp.cat);
+  const cat = tab !== 'champion' && (CONTENT_CATEGORY_SLUGS as string[]).includes(category) ? category : null;
   const chipTab = tab === 'month' ? 'month' : tab === 'live' ? 'live' : 'week';
   const [view, rounds, catLeaders, birthdays, winners] = await Promise.all([
     getRanking(tab, { limit: 100, q, category: cat }),
@@ -54,9 +56,10 @@ export default async function VotePage({ searchParams }: { searchParams: SP }) {
   const canVote = tab !== 'day' && (tab !== 'champion' || view.round?.status === 'OPEN');
 
   // /vote?vote=코드 → 그 크리에이터 팬투표 창을 바로 연다
-  const target = sp.vote
+  const voteCode = firstQueryValue(sp.vote);
+  const target = voteCode
     ? await prisma.creatorProfile.findFirst({
-        where: { code: sp.vote.toUpperCase(), ...OPEN_CREATOR_WHERE },
+        where: { code: voteCode.toUpperCase(), ...OPEN_CREATOR_WHERE },
         select: { id: true, code: true, displayName: true, avatarUrl: true, contentCategory: true, user: { select: { avatarIndex: true } } },
       })
     : null;

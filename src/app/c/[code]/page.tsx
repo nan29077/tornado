@@ -12,6 +12,7 @@ import { WebDonationPinPanel } from '@/components/public/web-donation-pin-panel'
 import { CreatorDonateShell } from '@/components/public/creator-donate-shell';
 import { bannerDisplaySrc, defaultBannerFor } from '@/lib/banners';
 import { isShopBannerUrl } from '@/lib/shop-appearance';
+import { firstQueryValue } from '@/lib/page-query';
 import { siteImageUrl } from '@/lib/site-images';
 import { getSiteImageSelection } from '@/server/services/site-images';
 import { maskDisplayName } from '@/components/public/mask';
@@ -62,7 +63,7 @@ export const dynamic = 'force-dynamic';
  * 모바일에서는 하단 고정 CTA(문자 보내기)가 탭바를 대신한다.
  */
 
-type Params = { params: Promise<{ code: string }>; searchParams?: Promise<{ tab?: string; cat?: string; m?: string }> };
+type Params = { params: Promise<{ code: string }>; searchParams?: Promise<{ tab?: string | string[]; cat?: string | string[]; m?: string | string[] }> };
 
 /** SNS 링크 버튼 아이콘. lucide 에는 브랜드 로고가 없어 성격이 가까운 일반 아이콘을 쓰고, 구분은 색으로 한다. */
 const SNS_ICONS: Record<SnsPlatform, typeof Video> = {
@@ -156,7 +157,7 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
   // 도네이도 샵 탭 (2026-11-17): 영상 / 쇼핑 / 문자 후원(기존 화면)
   // 팬챗 탭 (2026-11-17) — 팬챗 기능이 꺼져 있으면 탭을 숨기고 영상 탭으로
   const talkOn = (await getTalkConfig().catch(() => null))?.enabled ?? false;
-  const requestedTab = resolveShopTab(sp.tab, creator.shopDefaultTab);
+  const requestedTab = resolveShopTab(firstQueryValue(sp.tab), creator.shopDefaultTab);
   const tab = requestedTab === 'talk' && !talkOn ? resolveShopTab(undefined, creator.shopDefaultTab) : requestedTab;
   const shopViewer = await getSessionUser().catch(() => null);
   const [following, followers] = await Promise.all([isFollowing(shopViewer?.id, creator.id), followerCount(creator.id)]);
@@ -255,7 +256,8 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
   const liveEmbedUrl = youtubeLive && ytChannelId ? `https://www.youtube.com/embed/live_stream?channel=${ytChannelId}` : null;
   const nowMs = requestNowMs();
   // 쇼핑 탭
-  const shopProducts = tab === 'shop' ? await listShopProducts(creator.id, { category: sp.cat ?? null }).catch(() => []) : [];
+  const category = firstQueryValue(sp.cat) || null;
+  const shopProducts = tab === 'shop' ? await listShopProducts(creator.id, { category }).catch(() => []) : [];
   const shopCategories = tab === 'shop'
     ? [...new Set((await listShopProducts(creator.id).catch(() => [])).map((p) => p.category).filter((c): c is string => Boolean(c)))]
     : [];
@@ -271,7 +273,7 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
   // keyword 없이 번호만으로 라우팅한다. (과거 대표번호 공유 방식의 keyword 선입력 로직 제거)
   const smsHref = route ? `sms:${route.phoneNumber}` : null;
   // [후원하기] 탭 후원 방식 (2026-11-17): 문자후원 / 신용카드 후원 / 간편계좌이체 후원
-  const method: DonateMethod = resolveDonateMethod(sp.m, Boolean(route));
+  const method: DonateMethod = resolveDonateMethod(firstQueryValue(sp.m), Boolean(route));
   const cardMin = creator.shopDonationMin > 0n ? creator.shopDonationMin : 1000n;
   const cardMax = creator.maxAmount > 0n && creator.maxAmount < 1_000_000n ? creator.maxAmount : 1_000_000n;
   const moNumberLabel = route ? formatMoNumber(route.phoneNumber) : null;
@@ -657,7 +659,7 @@ export default async function CreatorDonationPage({ params, searchParams }: Para
       ) : null}
 
       {tab === 'shop' ? (
-        <ShopProductGrid code={creator.code} products={shopProducts} categories={shopCategories} activeCategory={sp.cat ?? null} />
+        <ShopProductGrid code={creator.code} products={shopProducts} categories={shopCategories} activeCategory={category} />
       ) : null}
 
       {tab === 'donate' ? (<>

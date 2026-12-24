@@ -6,12 +6,13 @@
  *
  * 실행 전제
  *  - 개발 서버가 떠 있어야 한다: npm run dev  (기본 http://localhost:3025)
- *  - 시드 계정이 있어야 한다: npm run db:reset && npm run db:seed
+ *  - 시드 계정이 있어야 한다: npm run db:reset (테스트용 DB에서만 실행)
  *  - 크로미움: 기본은 Playwright 가 설치한 브라우저를 쓴다.
  *    (컨테이너처럼 사전 설치본을 쓰는 환경은 E2E_CHROMIUM 으로 경로를 넘긴다)
  */
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { isServerReady } from '../tools/server-health.mjs';
 
 export const BASE = process.env.E2E_BASE ?? 'http://localhost:3025';
 export const PASSWORD = 'tornado1234!';
@@ -180,9 +181,8 @@ export async function findPinLink(browser, { attempts = 8, waitMs = 1200 } = {})
 
 /** 서버가 떠 있는지 먼저 확인한다. 안 떠 있으면 즉시 종료(원인 파악 시간 절약). */
 export async function assertServerUp() {
-  const res = await fetch(`${BASE}/api/health`).catch(() => null);
-  if (!res) {
-    console.error(`[중단] ${BASE} 에 접속할 수 없습니다. 다른 터미널에서 npm run dev 를 먼저 실행하세요.`);
+  if (!(await isServerReady(BASE, 45_000))) {
+    console.error(`[중단] ${BASE} 가 준비되지 않았습니다. 서버와 DB, 캐시 상태를 확인하세요.`);
     process.exit(2);
   }
 }

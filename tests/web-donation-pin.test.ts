@@ -29,10 +29,14 @@ vi.mock('next/headers', () => ({
 }));
 
 import { prisma } from '@/server/db';
+import { mockMtAdapter, readMockOutbox } from '@/server/adapters/mt';
+import { mockPaymentAdapter } from '@/server/adapters/payment';
+import { confirmDonation } from '@/server/services/donation-confirm';
 import { maskPhone, phoneHash } from '@/lib/crypto';
 import {
   startWebPinDonation,
   checkWebPinDonationStatus,
+  cancelWebPinDonation,
   type WebPinState,
 } from '@/app/actions/web-donation-pin';
 import { resolveWebDonationChannel } from '@/server/services/web-donation';
@@ -122,16 +126,16 @@ describe('후원샵 웹 후원 — PIN 인증 흐름', () => {
   it('[2] PIN 콜백을 받으면 결제가 완료되고 폴링이 완료를 알려준다', async () => {
     const phone = nextPhone();
     await seedRegisteredDonor(phone);
-    await startWebPinDonation(initial, donateForm(phone));
+    const { pinKey } = await startWebPinDonation(initial, donateForm(phone));
 
-    const waiting = await checkWebPinDonationStatus();
+    const waiting = await checkWebPinDonationStatus(pinKey);
     expect(waiting.step).toBe('waiting');
 
     const session = await prisma.paymentPinSession.findFirstOrThrow();
     const done = await completePinAuthorization({ sessionId: session.sessionId });
     expect(done.code).toBe('OK');
 
-    const polled = await checkWebPinDonationStatus();
+    const polled = await checkWebPinDonationStatus(pinKey);
     expect(polled.ok).toBe(true);
     expect(polled.step).toBe('done');
     expect(polled.transactionNo).toBeTruthy();
@@ -145,7 +149,7 @@ describe('후원샵 웹 후원 — PIN 인증 흐름', () => {
   it('[3] 유효시간이 지나면 자동 취소되고 폴링이 만료를 알려준다', async () => {
     const phone = nextPhone();
     await seedRegisteredDonor(phone);
-    await startWebPinDonation(initial, donateForm(phone));
+    const { pinKey } = await startWebPinDonation(initial, donateForm(phone));
 
     await prisma.paymentPinSession.updateMany({
       where: { status: 'PENDING' },
@@ -153,7 +157,7 @@ describe('후원샵 웹 후원 — PIN 인증 흐름', () => {
     });
 
     // 배치가 돌기 전이라도 폴링이 만료를 반영한다.
-    const polled = await checkWebPinDonationStatus();
+    const polled = await checkWebPinDonationStatus(pinKey);
     expect(polled.ok).toBe(false);
     expect(polled.step).toBe('failed');
     expect(polled.message).toContain('시간이 지나');
@@ -196,15 +200,29 @@ describe('후원샵 웹 후원 — PIN 인증 흐름', () => {
   it('[5] 쿠키가 없으면 남의 후원 상태를 볼 수 없다', async () => {
     const phone = nextPhone();
     await seedRegisteredDonor(phone);
-    await startWebPinDonation(initial, donateForm(phone));
+    const { pinKey } = await startWebPinDonation(initial, donateForm(phone));
     expect(await prisma.donation.count()).toBe(1);
 
     // 다른 브라우저(쿠키 없음)에서의 조회
     cookieJar.clear();
-    const polled = await checkWebPinDonationStatus();
+    const polled = await checkWebPinDonationStatus(pinKey);
     expect(polled.ok).toBe(false);
     expect(polled.step).toBe('phone');
     expect(polled.transactionNo).toBeUndefined();
+  });
+
+  it('가입 안내 문자 발송 실패 시 링크를 노출하지 않고 번호 입력 단계에서 재시도한다', async () => {
+    const phone = nextPhone();
+    const send = vi.spyOn(mockMtAdapter, 'send').mockRejectedValueOnce(new Error('문자 발송 실패 테스트'));
+    try {
+      const failed = await startWebPinDonation(initial, donateForm(phone));
+      expect(failed).toMatchObject({ ok: false, step: 'phone' });
+      expect(failed.message).toContain('보내지 못했습니다');
+      expect(JSON.stringify(failed)).not.toContain('/r/');
+      expect(await startWebPinDonation(initial, donateForm(phone))).toMatchObject({ ok: true, step: 'register' });
+    } finally {
+      send.mockRestore();
+    }
   });
 
   it('[6] 같은 멱등키로 두 번 눌러도 후원과 PIN 링크는 하나만 만들어진다', async () => {
@@ -285,5 +303,83 @@ describe('후원샵 웹 후원 — PIN 인증 흐름', () => {
     expect(await prisma.donation.count()).toBe(0);
     expect(await prisma.mtOutboundMessage.count()).toBe(0);
     expect(await prisma.paymentTransaction.count()).toBe(0);
+  });
+
+  it('두 탭에서 후원할 때 조회와 취소는 해당 탭의 후원에만 반영된다', async () => {
+    const phone = nextPhone();
+    await seedRegisteredDonor(phone);
+    const a = await startWebPinDonation(initial, donateForm(phone, { message: '첫 요청' }));
+    const b = await startWebPinDonation(initial, donateForm(phone, { message: '둘째 요청' }));
+    expect(a.pinKey).toBeTruthy();
+    expect(b.pinKey).toBeTruthy();
+    expect(a.pinKey).not.toBe(b.pinKey);
+    const requests = await prisma.donation.findMany({ include: { pinSession: true } });
+    const first = requests.find((row) => row.message === '첫 요청')!;
+    const second = requests.find((row) => row.message === '둘째 요청')!;
+    expect(a.pinKey).not.toBe(first.id);
+    expect(await cancelWebPinDonation('잘못된 키')).toMatchObject({ canceled: false });
+    expect((await checkWebPinDonationStatus('잘못된 키')).ok).toBe(false);
+    const cookieA = `webdon_pin_${a.pinKey}`;
+    const cookieB = `webdon_pin_${b.pinKey}`;
+    const saved = cookieJar.get(cookieA)!;
+    cookieJar.set(cookieA, cookieJar.get(cookieB)!);
+    expect((await checkWebPinDonationStatus(a.pinKey)).ok).toBe(false);
+    expect((await cancelWebPinDonation(a.pinKey)).canceled).toBe(false);
+    cookieJar.set(cookieA, saved);
+
+    expect((await cancelWebPinDonation(a.pinKey)).canceled).toBe(true);
+    expect((await checkWebPinDonationStatus(a.pinKey)).ok).toBe(false);
+    expect((await checkWebPinDonationStatus(b.pinKey)).step).toBe('waiting');
+    expect((await completePinAuthorization({ sessionId: first.pinSession!.sessionId })).code).toBe('EXPIRED');
+    expect((await completePinAuthorization({ sessionId: second.pinSession!.sessionId })).code).toBe('OK');
+    // PIN 승인과 취소 버튼 클릭이 엇갈리더라도 승인 결과를 조회할 수 있어야 한다.
+    expect((await cancelWebPinDonation(b.pinKey)).canceled).toBe(false);
+    expect(await checkWebPinDonationStatus(b.pinKey)).toMatchObject({ step: 'done', transactionNo: second.transactionNo });
+    expect(await prisma.paymentTransaction.count({ where: { status: 'APPROVED' } })).toBe(1);
+  });
+
+  it('이미 PIN을 확인한 후원은 입력 유효시간이 지나도 처리 중으로 남는다', async () => {
+    const phone = nextPhone();
+    await seedRegisteredDonor(phone);
+    const { pinKey } = await startWebPinDonation(initial, donateForm(phone));
+    await prisma.paymentPinSession.updateMany({
+      data: { status: 'COMPLETED', completedAt: new Date(), expiresAt: new Date(Date.now() - 1000) },
+    });
+    expect((await cancelWebPinDonation(pinKey)).canceled).toBe(false);
+    expect(await checkWebPinDonationStatus(pinKey)).toMatchObject({ step: 'waiting', processing: true });
+  });
+
+  it('즉시 결제 설정으로 전환된 뒤 이전 PIN 화면에서 제출해도 출금하지 않는다', async () => {
+    const phone = nextPhone();
+    await seedRegisteredDonor(phone);
+    process.env.ALLOW_LEGACY_WEB_INSTANT_PAY = 'true';
+    try {
+      expect((await startWebPinDonation(initial, donateForm(phone))).ok).toBe(false);
+      expect(await prisma.donation.count()).toBe(0);
+      expect(await prisma.paymentTransaction.count()).toBe(0);
+    } finally {
+      delete process.env.ALLOW_LEGACY_WEB_INSTANT_PAY;
+    }
+  });
+
+  it('PIN 미지원 시 별도 설정으로 발급한 구 확인 링크는 승인 전까지 대기로 표시한다', async () => {
+    const phone = nextPhone();
+    await seedRegisteredDonor(phone);
+    process.env.ALLOW_LEGACY_CONFIRM_LINK = 'true';
+    const pin = vi.spyOn(mockPaymentAdapter, 'requestPinLink').mockResolvedValueOnce({ ok: false, code: 'PIN_NOT_SUPPORTED' });
+    try {
+      const start = await startWebPinDonation(initial, donateForm(phone));
+      expect(start).toMatchObject({ step: 'waiting', confirmLink: true, processing: false });
+      expect(start.expiresAt).toBeTruthy();
+      expect(await checkWebPinDonationStatus(start.pinKey)).toMatchObject({ step: 'waiting', confirmLink: true });
+      expect(await prisma.paymentTransaction.count()).toBe(0);
+      const token = readMockOutbox(1)[0]?.text.match(/\/r\/([A-Za-z0-9_-]+)/)?.[1];
+      expect(token).toBeTruthy();
+      expect((await confirmDonation(token!)).ok).toBe(true);
+      expect((await checkWebPinDonationStatus(start.pinKey)).step).toBe('done');
+    } finally {
+      pin.mockRestore();
+      delete process.env.ALLOW_LEGACY_CONFIRM_LINK;
+    }
   });
 });

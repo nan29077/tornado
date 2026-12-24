@@ -2,6 +2,7 @@ import { Card, CardTitle, Badge, EmptyState, Table, Th, Td, Notice, LinkButton }
 import { requireDonorContext, NO_DONOR_TITLE, NO_DONOR_DESC } from '@/components/my/donor';
 import { prisma } from '@/server/db';
 import { formatWon } from '@/lib/money';
+import { historyPage } from '@/lib/page-query';
 import { formatKst } from '@/lib/datetime';
 import { paymentTxStatusLabel, refundStatusLabel } from '@/lib/labels';
 
@@ -12,42 +13,37 @@ const PAGE_SIZE = 20;
 export default async function MyPaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }) {
   const { donorId } = await requireDonorContext('/my/payments');
-  const sp = await searchParams;
-  const page = Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1);
 
   if (!donorId) return <EmptyState title={NO_DONOR_TITLE} description={NO_DONOR_DESC} />;
 
   const where = { donation: { donorId } };
-  const [total, txns] = await Promise.all([
-    prisma.paymentTransaction.count({ where }),
-    prisma.paymentTransaction.findMany({
-      where,
-      orderBy: { requestedAt: 'desc' },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true,
-        amount: true,
-        status: true,
-        resultMessage: true,
-        requestedAt: true,
-        approvedAt: true,
-        canceledAt: true,
-        donation: {
-          select: {
-            transactionNo: true,
-            creator: { select: { displayName: true } },
-            refunds: { orderBy: { requestedAt: 'desc' }, take: 1, select: { status: true } },
-          },
+  const [sp, total] = await Promise.all([searchParams, prisma.paymentTransaction.count({ where })]);
+  const { page, lastPage, skip } = historyPage(sp.page, total, PAGE_SIZE);
+  const txns = await prisma.paymentTransaction.findMany({
+    where,
+    orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
+    skip,
+    take: PAGE_SIZE,
+    select: {
+      id: true,
+      amount: true,
+      status: true,
+      resultMessage: true,
+      requestedAt: true,
+      approvedAt: true,
+      canceledAt: true,
+      donation: {
+        select: {
+          transactionNo: true,
+          creator: { select: { displayName: true } },
+          refunds: { orderBy: { requestedAt: 'desc' }, take: 1, select: { status: true } },
         },
       },
-    }),
-  ]);
-
-  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    },
+  });
 
   return (
     <div className="space-y-5">

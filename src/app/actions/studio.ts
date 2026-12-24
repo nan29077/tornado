@@ -570,7 +570,9 @@ export async function updateOverlaySettingAction(
         where: { creatorId },
         select: { naverClientIdEnc: true },
       });
-      if (tts.data.provider === 'naver' && !naverClientId && !existingTts?.naverClientIdEnc && !env.tts.naver.clientId) {
+      const ttsEnabled = checked(formData, 'ttsEnabled');
+      // TTS 를 끄면 인증 입력란도 닫힌다. 실제로 네이버 음성을 켤 때만 키가 필요하다.
+      if (ttsEnabled && tts.data.provider === 'naver' && !naverClientId && !existingTts?.naverClientIdEnc && !env.tts.naver.clientId) {
         return { ok: false, message: '네이버 클로바 Voice 를 쓰려면 Client ID 와 Client Secret 을 입력해 주세요.' };
       }
 
@@ -582,7 +584,6 @@ export async function updateOverlaySettingAction(
           }
         : {};
 
-      const ttsEnabled = checked(formData, 'ttsEnabled');
       const saveTts = prisma.ttsSetting.upsert({
         where: { creatorId },
         // 간편 설정에는 최소 금액 항목이 없다. 새로 만들 때 0 으로 두어야

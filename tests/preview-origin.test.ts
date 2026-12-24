@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { isServerReady } from '../tools/server-health.mjs';
 
 /**
  * 미리보기(로컬)에서 터널 주소로 접속했을 때 서버 액션이 막히지 않아야 한다.
@@ -61,6 +62,30 @@ describe('미리보기 접속 출처 설정', () => {
 });
 
 describe('미리보기 안내', () => {
+  it('관리자 정보가 없는 공개 상태 응답으로 준비 여부를 확인한다', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    try {
+      const url = 'http://localhost:3025';
+      fetch.mockResolvedValueOnce(Response.json({ ok: true }));
+      expect(await isServerReady(url)).toBe(true);
+      fetch.mockResolvedValueOnce(Response.json({ ok: false }));
+      expect(await isServerReady(url)).toBe(false);
+      fetch.mockResolvedValueOnce(Response.json({ ok: true }, { status: 503 }));
+      expect(await isServerReady(url)).toBe(false);
+      fetch.mockResolvedValueOnce(new Response('<html>'));
+      expect(await isServerReady(url)).toBe(false);
+      fetch.mockRejectedValueOnce(new Error('connection refused'));
+      expect(await isServerReady(url)).toBe(false);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('미리보기 마이그레이션에도 내장 DB를 지정한다', () => {
+    const envBlock = preview.slice(preview.indexOf('const previewEnv'), preview.indexOf('Object.assign(process.env'));
+    expect(envBlock).toMatch(/DIRECT_DATABASE_URL:\s*DATABASE_URL\b/);
+  });
+
   it('프로덕션 빌드라 다시 실행해야 반영된다는 것을 알려 준다', () => {
     // 이걸 모르면 "고쳤는데 화면은 그대로" 로 헤맨다.
     expect(preview).toContain('다시 실행해야 반영됩니다');

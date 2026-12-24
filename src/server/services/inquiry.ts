@@ -1,4 +1,4 @@
-import { prisma } from '@/server/db';
+import { prisma, withAdvisoryLock } from '@/server/db';
 
 /**
  * 1:1 문의 공통 로직.
@@ -29,39 +29,29 @@ export async function markInquiryRead(inquiryId: string): Promise<void> {
 export async function claimGuestInquiry(userId: string, guestToken: string | null): Promise<string | null> {
   if (!guestToken) return null;
 
-  const guestThread = await prisma.supportInquiry.findUnique({
-    where: { guestToken },
-    select: { id: true, userId: true },
-  });
-  // 이미 다른 계정이 가져갔거나 존재하지 않으면 승계하지 않는다.
-  if (!guestThread || guestThread.userId) return null;
+  return prisma.$transaction((tx) => withAdvisoryLock(tx, `inquiry-claim:${userId}`, async () => {
+    // 비회원 토큰으로 소유권을 한 번만 넘긴다. 동시에 다른 계정이 요청해도
+    // 이미 승계한 스레드의 소유자를 덮어쓰거나 메시지를 옮길 수 없다.
+    const [guest] = await tx.supportInquiry.updateManyAndReturn({
+      where: { guestToken, userId: null },
+      data: { userId, guestToken: null, guestName: null },
+      select: { id: true },
+    });
+    if (!guest) return null;
+    const mine = await tx.supportInquiry.findFirst({
+      where: { userId, id: { not: guest.id } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    if (!mine) return guest.id;
 
-  const mine = await prisma.supportInquiry.findFirst({
-    where: { userId },
-    orderBy: { createdAt: 'desc' },
-    select: { id: true },
-  });
-
-  if (mine) {
-    // 이미 회원 스레드가 있으면 게스트 메시지를 회원 스레드로 옮기고 빈 게스트 스레드는 삭제한다.
-    // (메시지를 모두 옮긴 뒤 남는 껍데기 스레드는 정보가 없으면서 관리자 목록에 빈 줄로 쌓인다)
-    await prisma.$transaction([
-      prisma.supportMessage.updateMany({
-        where: { inquiryId: guestThread.id },
-        data: { inquiryId: mine.id },
-      }),
-      prisma.supportInquiry.delete({ where: { id: guestThread.id } }),
-      prisma.supportInquiry.update({
-        where: { id: mine.id },
-        data: { status: 'OPEN', lastMessageAt: new Date() },
-      }),
-    ]);
+    // 기존 회원 스레드가 있다면 모든 메시지를 합친 뒤 빈 스레드를 지운다.
+    await tx.supportMessage.updateMany({ where: { inquiryId: guest.id }, data: { inquiryId: mine.id } });
+    await tx.supportInquiry.delete({ where: { id: guest.id } });
+    await tx.supportInquiry.update({
+      where: { id: mine.id },
+      data: { status: 'OPEN', lastMessageAt: new Date() },
+    });
     return mine.id;
-  }
-
-  await prisma.supportInquiry.update({
-    where: { id: guestThread.id },
-    data: { userId, guestToken: null, guestName: null },
-  });
-  return guestThread.id;
+  }));
 }
