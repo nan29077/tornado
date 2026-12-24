@@ -131,7 +131,7 @@ export function FanChannelCard({ channel }: { channel: FanChannel }) {
       <div className="relative aspect-video overflow-hidden rounded-xl bg-ink-100">
         {channel.latest.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={channel.latest.thumbnail} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={channel.latest.thumbnail} alt="" loading="lazy" decoding="async" className="thumb-fallback absolute inset-0 h-full w-full object-cover" />
         ) : null}
       </div>
       <div className="mt-2 flex items-center gap-2 px-0.5">

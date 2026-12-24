@@ -7,11 +7,8 @@ export async function setFollow(userId: string, creatorId: string, on: boolean) 
   if (on) {
     const creator = await prisma.creatorProfile.findUnique({ where: { id: creatorId }, select: { status: true, user: { select: { status: true } } } });
     if (!isOpenCreator(creator)) throw new Error('구독할 수 없는 크리에이터입니다.');
-    await prisma.memberFollow.upsert({
-      where: { userId_creatorId: { userId, creatorId } },
-      create: { id: newId(), userId, creatorId },
-      update: {},
-    });
+    // 빈 update 의 upsert 는 SELECT → INSERT 라 연달아 누르면 유니크 충돌이 난다 (13차 점검). 한 문장으로 넣는다.
+    await prisma.memberFollow.createMany({ data: [{ id: newId(), userId, creatorId }], skipDuplicates: true });
   } else {
     await prisma.memberFollow.deleteMany({ where: { userId, creatorId } });
   }

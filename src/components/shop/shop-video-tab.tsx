@@ -208,7 +208,7 @@ function Thumb({ video, hasProduct = false }: { video: ShopVideoView; hasProduct
       ) : null}
       {video.thumbnail ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={video.thumbnail} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={video.thumbnail} alt="" loading="lazy" className="thumb-fallback absolute inset-0 h-full w-full object-cover" />
       ) : (
         <div className="absolute inset-0 grid place-items-center bg-[linear-gradient(135deg,#fff3cf_0%,#ffd77a_55%,#f2b541_100%)] text-brand-800">
           <span className="flex flex-col items-center gap-1 text-[12px] font-extrabold">

@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import Redis from 'ioredis';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
-import { quietRedisWhenUnavailable, redisRetryStrategy } from '@/server/redis-quiet';
+import { quietRedisWhenUnavailable, redisRetryStrategy, subscribeWhenReady } from '@/server/redis-quiet';
 import {
   buildStudioState,
   primeStudioStateCache,
@@ -102,7 +102,8 @@ function ensureRedis() {
     quietRedisWhenUnavailable(sub, '게임 상태 구독', () => {
       globalForGameBus.gameSub = undefined;
     });
-    sub.subscribe(CHANNEL).catch((e: Error) => logger.warn('game subscribe 실패', { message: e.message }));
+    // 연결된 뒤에 구독한다 (13차 점검 — overlay-bus 와 같은 이유)
+    subscribeWhenReady(sub, [CHANNEL], 'game');
     sub.on('message', (_ch: string, raw: string) => handleGameBusMessage(raw));
     globalForGameBus.gamePub = pub;
     globalForGameBus.gameSub = sub;

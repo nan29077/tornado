@@ -244,7 +244,8 @@ export async function toggleWishAction(_p: ShopActionState, fd: FormData): Promi
     if (str(fd, 'on') === '1') {
       const p = await prisma.product.findFirst({ where: { id: productId, deletedAt: null }, select: { id: true } });
       if (!p) throw new Error('상품을 찾을 수 없습니다.');
-      await prisma.productWish.upsert({ where: { userId_productId: { userId: user.id, productId } }, create: { id: newId(), userId: user.id, productId }, update: {} });
+      // 연달아 눌러도 유니크 충돌이 나지 않게 한 문장으로 넣는다 (13차 점검)
+      await prisma.productWish.createMany({ data: [{ id: newId(), userId: user.id, productId }], skipDuplicates: true });
       revalidatePath('/my/wishlist');
       return '관심 상품에 담았습니다.';
     }

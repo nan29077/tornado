@@ -230,10 +230,10 @@ export async function verifyWebDonateCode(_prev: WebDonateState, formData: FormD
   // 가입 화면(loadRegistrationContext)은 전화번호로 후원자 프로필을 찾으므로,
   // 문자를 한 번도 보낸 적 없는 번호는 여기서 프로필을 먼저 만들어 둔다.
   if (!donor) {
-    await prisma.donorProfile.upsert({
-      where: { phoneHash: rec.ph },
-      update: {},
-      create: { id: newId(), phoneHash: rec.ph, phoneEnc: encrypt(phone), phoneMasked: rec.pm },
+    // 같은 번호로 동시에 들어와도 유니크 충돌이 나지 않게 한 문장으로 넣는다 (13차 점검)
+    await prisma.donorProfile.createMany({
+      data: [{ id: newId(), phoneHash: rec.ph, phoneEnc: encrypt(phone), phoneMasked: rec.pm }],
+      skipDuplicates: true,
     });
   }
   // 폼의 creatorId 는 검증되지 않은 값이므로 승인된 크리에이터일 때만 링크에 연결한다.

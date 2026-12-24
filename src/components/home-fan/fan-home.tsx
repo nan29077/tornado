@@ -125,7 +125,7 @@ export function FanHome({ data, loggedIn, voteSection }: { data: FanHomeData; lo
                     <div className="relative aspect-[9/16] overflow-hidden rounded-xl bg-ink-100">
                       {s.thumbnail ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={s.thumbnail} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                        <img src={s.thumbnail} alt="" loading="lazy" decoding="async" className="thumb-fallback absolute inset-0 h-full w-full object-cover" />
                       ) : null}
                     </div>
                     <p className="mt-1.5 line-clamp-2 text-[12px] font-bold leading-snug text-ink-900">{s.title}</p>

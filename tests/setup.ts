@@ -2,8 +2,17 @@ import 'dotenv/config';
 
 // 각 파일이 끝나면 전체 테이블을 비운다. Vitest를 직접 실행해 .env의 DB를 건드리지 않게 한다.
 const testPort = process.env.PGLITE_PORT;
-if (!testPort || process.env.PGLITE !== '1' ||
-    process.env.DATABASE_URL !== `postgresql://postgres:postgres@127.0.0.1:${testPort}/postgres`) {
+const onPglite = Boolean(testPort) && process.env.PGLITE === '1' &&
+    process.env.DATABASE_URL === `postgresql://postgres:postgres@127.0.0.1:${testPort}/postgres`;
+/**
+ * (13차 점검, 2026-12-24) 실제 PostgreSQL 실행기(npm run test:pg → tools/test-pg.mjs).
+ * 실행기가 방금 만든 **일회용 DB**(이름이 tornado_test_ 로 시작)일 때만 허용한다. 개발·운영 DB 를 넘겨도 여기서 막힌다.
+ */
+const onDisposablePg = process.env.TEST_PG === '1' &&
+    Boolean(process.env.TEST_PG_DATABASE_URL) &&
+    process.env.DATABASE_URL === process.env.TEST_PG_DATABASE_URL &&
+    /\/tornado_test_[a-z0-9]+$/.test(new URL(process.env.DATABASE_URL ?? 'postgresql://x/x').pathname);
+if (!onPglite && !onDisposablePg) {
   throw new Error('격리된 테스트 DB가 필요합니다. npm test 또는 npm run test:watch로 실행하세요.');
 }
 
@@ -39,7 +48,9 @@ process.env.EMMA_ID = ''; // 이중화 미사용 → em_smt_tran.emma_id 는 공
 // 연결 풀이 2개 이상이면 동시 요청의 트랜잭션·prepared statement 가 서로 섞여
 // "방금 만든 행을 찾을 수 없음", "bind message supplies N parameters" 같은 오류가 난다.
 // PGlite 를 대상으로 할 때는 연결을 1개로 고정해 실제 PostgreSQL 과 같은 결과를 보장한다.
-process.env.DB_POOL_MAX = '1';
+// 실제 PostgreSQL(test:pg)은 연결을 여러 개 써서 **진짜 동시 실행**을 검증한다 — 연결 1개에서는
+// Promise.all 이 직렬로 돌아 동시성 결함(유니크 충돌·잠금 누락)이 드러나지 않는다.
+process.env.DB_POOL_MAX = onDisposablePg ? (process.env.TEST_PG_POOL || '8') : '1';
 
 // 테스트가 끝난 뒤 개발 DB 에 테스트 잔여 데이터를 남기지 않는다.
 import { afterAll } from 'vitest';

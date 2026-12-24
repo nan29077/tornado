@@ -149,7 +149,7 @@ CMD ["node", ".next/standalone/server.js"]
 |---|---|
 | RDS | PostgreSQL 16, Multi-AZ, 자동 백업 7일 이상, `sslmode=require` |
 | RDS Proxy | 앱 → Proxy(`DATABASE_URL`), 마이그레이션 → 직결(`DIRECT_DATABASE_URL`) |
-| DB_POOL_MAX | 인스턴스당 10 (기본값). RDS `max_connections` ÷ 인스턴스 수 안쪽으로 |
+| DB_POOL_MAX | 인스턴스당 10 (기본값). RDS `max_connections` ÷ 인스턴스 수 안쪽으로. (2026-12-24 이전 빌드는 번들 조각마다 풀이 따로 생겨 인스턴스당 최대 3배까지 열렸다 — 13차 점검에서 프로세스당 하나로 고정) |
 | ElastiCache | Redis, 클러스터 모드 비활성 + 복제본 1 |
 | ALB 헬스체크 | `/api/health` (200/503). 읽기 전용 점검이라 쓰기 부하 없음 |
 | 로그 | CloudWatch Logs. 앱은 JSON 한 줄 로그로 출력 |

@@ -263,7 +263,7 @@ function ShortCard({ item, fluid = false }: { item: VideoItem; fluid?: boolean }
         <div className="relative aspect-[9/16] overflow-hidden rounded-xl bg-ink-100">
           {item.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={item.thumbnail} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={item.thumbnail} alt="" loading="lazy" decoding="async" className="thumb-fallback absolute inset-0 h-full w-full object-cover" />
           ) : (
             <div className="absolute inset-0 bg-[linear-gradient(160deg,#fff3cf_0%,#ffd77a_55%,#f2b541_100%)]" />
           )}

@@ -25,7 +25,9 @@ export function VideoThumb({ item, className, rounded = 'rounded-xl' }: { item: 
           decoding="async"
           width={480}
           height={360}
-          className="absolute inset-0 h-full w-full object-cover"
+          // 삭제된 영상·차단된 망에서 썸네일을 못 불러오면 브라우저의 깨진 이미지 표시가 그대로 보였다 (13차 점검).
+          // 훅을 쓰지 않는 컴포넌트라 CSS 로 가린다 (globals.css 의 .thumb-fallback).
+          className="thumb-fallback absolute inset-0 h-full w-full object-cover"
         />
       ) : (
         <div className="absolute inset-0 grid place-items-center bg-[linear-gradient(135deg,#fff3cf_0%,#ffd77a_55%,#f2b541_100%)] text-brand-800">
@@ -70,7 +72,7 @@ export function VideoProfile({ item, detailed = false }: { item: VideoItem; deta
         <ProfileAvatar seed={creator.code} avatarIndex={creator.avatarIndex} name={name} imageUrl={creator.avatarUrl} className={avatarSize} />
       ) : item.channelAvatarUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.channelAvatarUrl} alt="" loading="lazy" decoding="async" className={cx('shrink-0 rounded-full bg-brand-50 object-cover', avatarSize)} />
+        <img src={item.channelAvatarUrl} alt="" loading="lazy" decoding="async" className={cx('thumb-fallback thumb-fallback-plain relative shrink-0 overflow-hidden rounded-full bg-brand-50 object-cover', avatarSize)} />
       ) : (
         <GeneratedAvatar seed={item.channelId || name} name={name} className={avatarSize} />
       )}

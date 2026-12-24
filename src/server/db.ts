@@ -31,7 +31,16 @@ function createClient() {
 
 export const prisma = globalForPrisma.prisma ?? createClient();
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+/**
+ * 클라이언트(=연결 풀)는 프로세스 안에서 하나만 쓴다 (13차 점검, 2026-12-24).
+ *
+ * 예전에는 개발 모드에서만 전역에 보관했다. 그런데 프로덕션 빌드는 화면·API 라우트가 서로 다른 번들 조각에서
+ * 이 모듈을 따로 불러(redis.ts 의 7차 점검 P1-1 과 같은 이유) **연결 풀이 조각 수만큼** 생긴다. 실제 빌드에서
+ * 세 벌이 만들어져 인스턴스 하나가 DB_POOL_MAX 의 최대 3배까지 연결을 열 수 있었다. 배포 가이드는
+ * "인스턴스당 DB_POOL_MAX" 로 RDS max_connections 를 나누라고 안내하므로, 그대로 두면 트래픽이 몰릴 때
+ * 연결 한도를 넘겨 "too many clients" 로 요청이 실패한다.
+ */
+globalForPrisma.prisma = prisma;
 
 /**
  * 후원자 단위 직렬화용 advisory lock.

@@ -61,11 +61,24 @@ npm run dev          # 개발 서버 (외부 PostgreSQL 필요)
 npm run build        # 프로덕션 빌드
 npm run typecheck    # tsc --noEmit
 npm test             # Vitest (메모리 임시 PGlite 사용 — 미리보기·.env DB 를 건드리지 않음)
+npm run test:pg      # 같은 테스트를 실제 PostgreSQL + 연결 8개로 (TEST_PG_URL 필요, 일회용 DB 를 만들고 지움)
 npm run db:migrate   # prisma migrate dev
 npm run db:seed      # 시드 데이터
 npm run db:reset     # 초기화 + 시드
 npm run check:db     # DB 연결 점검
 ```
+
+## 동시성 주의 (13차 점검, 2026-12-24)
+
+- `npm test` 의 내장 DB 는 연결이 1개라 `Promise.all` 이 직렬로 돈다. **동시 요청에서만 나는 결함은 통과한다.**
+  결제·주문·가입처럼 겹칠 수 있는 흐름을 고쳤으면 `npm run test:pg` 로 실제 PostgreSQL 에서도 확인한다.
+- "없으면 만든다"를 `upsert({ ..., update: {} })` 로 쓰지 않는다. Prisma 는 update 가 비면 SELECT → INSERT 두 단계로
+  실행해, 겹치면 유니크 충돌로 실패한다(update 에 값이 있을 때만 ON CONFLICT 를 쓴다).
+  `createMany({ data: [...], skipDuplicates: true })` 뒤에 다시 읽는다. (`tests/round13-fixes-20261224.test.ts` 가 막는다)
+- 오프라인 큐를 끈 Redis 클라이언트(`enableOfflineQueue: false`)에는 `new Redis()` 직후에 명령·구독을 보내지 않는다.
+  연결 전이라 바로 거절된다. 구독은 `subscribeWhenReady`, 첫 명령은 `waitForFirstConnect`(`src/server/redis-quiet.ts`)를 쓴다.
+- DB 클라이언트·Redis 저장소처럼 프로세스에 하나만 있어야 하는 것은 `globalThis` 에 보관한다.
+  프로덕션 빌드는 번들 조각마다 모듈을 따로 불러 모듈 범위 변수가 여러 벌 생긴다.
 
 ## 공용 파일 수정 시 주의
 

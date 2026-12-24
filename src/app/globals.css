@@ -1495,3 +1495,23 @@ a {
   flex-shrink: 0;
   accent-color: #c98a07;
 }
+
+/*
+ * 외부 썸네일을 불러오지 못했을 때 (2026-12-24 13차).
+ * 삭제된 영상·차단된 망에서는 브라우저의 깨진 이미지 표시가 그대로 보였다. img 의 ::after 는
+ * 이미지를 불러오지 못했을 때만 그려지므로(크롬·파이어폭스), 그 자리를 브랜드 색으로 덮는다.
+ * 사파리는 alt 가 빈 깨진 이미지를 아예 그리지 않아 뒤의 바탕색이 보인다.
+ * 위치가 잡힌(absolute/relative) img 에만 붙인다.
+ */
+img.thumb-fallback {
+  color: transparent;
+}
+img.thumb-fallback::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #fff3cf 0%, #ffd77a 55%, #f2b541 100%);
+}
+img.thumb-fallback-plain::after {
+  background: #fff3cf;
+}

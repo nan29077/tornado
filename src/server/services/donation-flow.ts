@@ -300,18 +300,31 @@ export async function routeCreator(receivedNumber: string, content: string) {
   return null;
 }
 
+/**
+ * 전화번호의 후원자 프로필을 찾고, 없으면 만든다.
+ *
+ * (13차 점검, 2026-12-24) 예전에는 update 를 비운 upsert 였다. Prisma 는 update 가 비어 있으면
+ * upsert 를 SELECT → INSERT 두 단계로 실행한다(ON CONFLICT 를 쓰지 않는다). 처음 문자를 보내는 번호의
+ * 문자 두 통이 동시에 들어오면 둘 다 "없음"을 보고 INSERT 해 한쪽이 전화번호 유니크 충돌로 실패했다.
+ * 내장 DB(연결 1개)에서는 재현되지 않고 실제 PostgreSQL 에서만 난다.
+ * INSERT … ON CONFLICT DO NOTHING(createMany + skipDuplicates)은 한 문장이라 겹쳐도 한 행만 생긴다.
+ */
 async function getOrCreateDonor(phone: string) {
   const ph = hashPhone(phone);
-  return prisma.donorProfile.upsert({
-    where: { phoneHash: ph },
-    update: {},
-    create: {
-      id: newId(),
-      phoneHash: ph,
-      phoneEnc: encrypt(normalizePhone(phone)),
-      phoneMasked: maskPhone(phone),
-    },
+  const existing = await prisma.donorProfile.findUnique({ where: { phoneHash: ph } });
+  if (existing) return existing;
+  await prisma.donorProfile.createMany({
+    data: [
+      {
+        id: newId(),
+        phoneHash: ph,
+        phoneEnc: encrypt(normalizePhone(phone)),
+        phoneMasked: maskPhone(phone),
+      },
+    ],
+    skipDuplicates: true,
   });
+  return prisma.donorProfile.findUniqueOrThrow({ where: { phoneHash: ph } });
 }
 
 /** 같은 전화번호의 동시 MO 중 한 요청만 최초 가입 안내 발송권을 얻는다. */

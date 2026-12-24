@@ -84,3 +84,55 @@ export function redisRetryStrategy(times: number): number | null {
   if (env.allowInMemoryFallback) return times > 5 ? null : Math.min(times * 300, 2000);
   return Math.min(times * 500, 10_000);
 }
+
+/**
+ * 연결이 맺어진 **뒤에** 구독한다 (13차 점검, 2026-12-24).
+ *
+ * 버스용 클라이언트는 오프라인 큐를 끄고 쓴다(`enableOfflineQueue: false`). 그 상태에서
+ * `new Redis()` 직후에 `subscribe` 를 부르면 아직 붙기 전이라 ioredis 가 곧바로
+ * "Stream isn't writeable" 로 거절한다. 구독에 성공한 적이 없으니 자동 재구독 대상도 아니다.
+ * 즉 **Redis 가 멀쩡히 떠 있어도 구독이 영영 걸리지 않았다.** 서버가 한 대일 때는 같은
+ * 프로세스 안에서 전달하므로 티가 나지 않지만, 여러 대로 띄운 운영에서는 다른 인스턴스가
+ * 처리한 후원 알림·게임 상태·오버레이 토큰 재발급이 이 인스턴스의 방송 화면에 도착하지 않는다.
+ *
+ * 'ready' 는 다시 붙을 때마다 나므로 재접속 뒤에도 구독이 유지된다(같은 채널을 다시 구독해도 무해하다).
+ */
+export function subscribeWhenReady(sub: Redis, channels: string[], label: string): void {
+  const subscribe = () => {
+    sub.subscribe(...channels).catch((e: Error) => logger.warn(`${label} subscribe 실패`, { message: e.message }));
+  };
+  sub.on('ready', subscribe);
+  if (sub.status === 'ready') subscribe();
+}
+
+/**
+ * 첫 연결이 끝날 때까지 잠깐 기다린다 (13차 점검, 2026-12-24).
+ *
+ * 인메모리 폴백을 허용한 환경은 "Redis 가 없으면 바로 폴백" 하려고 오프라인 큐를 끈다.
+ * 그런데 Redis 가 **떠 있어도** 프로세스가 뜨자마자 보낸 첫 명령은 연결 전이라 실패하고,
+ * 저장소가 그대로 인메모리로 강등된다. 강등되면 속도 제한이 보수적으로 전부 차단하므로
+ * 시드의 샘플 후원이 통째로 빠졌다(Redis 를 띄운 개발·E2E 환경).
+ *
+ * 처음 붙는 중일 때만 기다린다. Redis 가 없으면 연결 거절이 바로 오므로 지연은 없다.
+ * 이미 붙었다 끊긴 상태(reconnecting 등)는 기다리지 않는다 — 예전처럼 즉시 폴백한다.
+ */
+export function waitForFirstConnect(client: Redis, timeoutMs = 1500): Promise<void> {
+  const status = client.status;
+  if (status !== 'connecting' && status !== 'connect' && status !== 'wait') return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const done = () => {
+      if (timer) clearTimeout(timer);
+      client.off('ready', done);
+      client.off('error', done);
+      client.off('close', done);
+      client.off('end', done);
+      resolve();
+    };
+    timer = setTimeout(done, timeoutMs);
+    client.on('ready', done);
+    client.on('error', done);
+    client.on('close', done);
+    client.on('end', done);
+  });
+}

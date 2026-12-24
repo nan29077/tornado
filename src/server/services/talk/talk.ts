@@ -39,7 +39,10 @@ const DAY_MS = 86_400_000;
 export async function getOrCreateRoom(creatorId: string) {
   const room = await prisma.talkRoom.findUnique({ where: { creatorId } });
   if (room) return room;
-  return prisma.talkRoom.upsert({ where: { creatorId }, create: { id: newId(), creatorId }, update: {} });
+  // 방이 처음 열릴 때는 화면과 실시간 연결이 동시에 이 함수를 부른다. 빈 update 의 upsert 는
+  // SELECT → INSERT 라 한쪽이 유니크 충돌로 실패했다 (13차 점검). 한 문장으로 넣고 다시 읽는다.
+  await prisma.talkRoom.createMany({ data: [{ id: newId(), creatorId }], skipDuplicates: true });
+  return prisma.talkRoom.findUniqueOrThrow({ where: { creatorId } });
 }
 
 export interface SubscriptionStatus {

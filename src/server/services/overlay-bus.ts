@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import Redis from 'ioredis';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
-import { quietRedisWhenUnavailable, redisRetryStrategy } from '@/server/redis-quiet';
+import { quietRedisWhenUnavailable, redisRetryStrategy, subscribeWhenReady } from '@/server/redis-quiet';
 import { closeStaleOverlayConnections } from '@/server/services/overlay-connections';
 import { primeOverlayTokenHash } from '@/server/services/overlay-token-check';
 
@@ -224,7 +224,8 @@ function ensureRedis() {
     quietRedisWhenUnavailable(sub, '후원 알림 구독', () => {
       globalForBus.overlaySub = undefined;
     });
-    sub.subscribe(CHANNEL, REVOKE_CHANNEL).catch((e: Error) => logger.warn('overlay subscribe 실패', { message: e.message }));
+    // 연결된 뒤에 구독한다. 오프라인 큐를 끈 채 연결 전에 구독하면 바로 거절되어 구독이 영영 걸리지 않는다 (13차 점검)
+    subscribeWhenReady(sub, [CHANNEL, REVOKE_CHANNEL], 'overlay');
     sub.on('message', (ch: string, raw: string) => handleOverlayBusMessage(ch, raw));
     globalForBus.overlayPub = pub;
     globalForBus.overlaySub = sub;

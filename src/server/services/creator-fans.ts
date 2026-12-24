@@ -199,13 +199,10 @@ export async function promoteSignupFan(userId: string, donorId: string): Promise
  * 후원으로 먼저 생긴 행(joinedVia=DONATION)을 SIGNUP 으로 덮으면 유입 경로가 뒤집힌다.
  */
 async function ensureFanLink(donorId: string, creatorId: string): Promise<void> {
-  const existing = await prisma.donorCreatorLink.findFirst({
-    where: { donorId, creatorId },
-    select: { id: true },
-  });
-  if (existing) return;
-  await prisma.donorCreatorLink.create({
-    data: { id: newId(), donorId, creatorId, joinedVia: 'SIGNUP' },
+  // 있으면 건너뛰는 한 문장(ON CONFLICT DO NOTHING). 조회 뒤 생성은 동시 요청에서 유니크 충돌이 난다 (13차 점검)
+  await prisma.donorCreatorLink.createMany({
+    data: [{ id: newId(), donorId, creatorId, joinedVia: 'SIGNUP' }],
+    skipDuplicates: true,
   });
 }
 

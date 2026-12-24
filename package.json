@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node tools/test.mjs",
     "test:watch": "node tools/test.mjs --watch",
+    "test:pg": "node tools/test-pg.mjs",
     "test:e2e": "node e2e/run-all.mjs",
     "check:db": "node tools/check-db.mjs",
     "check:emma": "node tools/emma-check.mjs",

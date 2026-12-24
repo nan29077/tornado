@@ -225,10 +225,10 @@ async function registerGuide(input: {
   // 가입 화면(loadRegistrationContext)은 전화번호로 후원자 프로필을 찾으므로,
   // 문자를 한 번도 보낸 적 없는 번호는 여기서 프로필을 먼저 만들어 둔다.
   if (!input.donorExists) {
-    await prisma.donorProfile.upsert({
-      where: { phoneHash: input.ph },
-      update: {},
-      create: { id: newId(), phoneHash: input.ph, phoneEnc: encrypt(input.phone), phoneMasked: input.masked },
+    // 같은 번호로 두 탭에서 동시에 시작해도 유니크 충돌이 나지 않게 한 문장으로 넣는다 (13차 점검)
+    await prisma.donorProfile.createMany({
+      data: [{ id: newId(), phoneHash: input.ph, phoneEnc: encrypt(input.phone), phoneMasked: input.masked }],
+      skipDuplicates: true,
     });
   }
 

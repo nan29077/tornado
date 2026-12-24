@@ -1,7 +1,7 @@
 import Redis from 'ioredis';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
-import { quietRedisWhenUnavailable, redisRetryStrategy } from '@/server/redis-quiet';
+import { quietRedisWhenUnavailable, redisRetryStrategy, waitForFirstConnect } from '@/server/redis-quiet';
 
 /**
  * Redis (ElastiCache) 클라이언트.
@@ -128,6 +128,15 @@ class RedisStore implements KvStore {
 
   constructor(private client: Redis) {}
 
+  /**
+   * 연결 전 첫 명령이 실패해 Redis 가 떠 있는데도 강등되는 일을 막는다 (13차 점검).
+   * 오프라인 큐를 쓰는 운영(폴백 금지)은 ioredis 가 스스로 기다리므로 건드리지 않는다.
+   */
+  private ready(): Promise<void> | void {
+    if (this.client.status === 'ready' || !env.allowInMemoryFallback) return;
+    return waitForFirstConnect(this.client);
+  }
+
   private degrade(e: unknown): MemoryStore {
     if (!env.allowInMemoryFallback) throw e;
     if (!this.fallback) {
@@ -141,6 +150,7 @@ class RedisStore implements KvStore {
 
   async get(key: string) {
     if (this.fallback) return this.fallback.get(key);
+    await this.ready();
     try {
       return await this.client.get(key);
     } catch (e) {
@@ -150,6 +160,7 @@ class RedisStore implements KvStore {
 
   async set(key: string, value: string, ttlSec?: number) {
     if (this.fallback) return this.fallback.set(key, value, ttlSec);
+    await this.ready();
     try {
       if (ttlSec) await this.client.set(key, value, 'EX', ttlSec);
       else await this.client.set(key, value);
@@ -160,6 +171,7 @@ class RedisStore implements KvStore {
 
   async incr(key: string, ttlSec?: number) {
     if (this.fallback) return this.fallback.incr(key, ttlSec);
+    await this.ready();
     try {
       // INCR 다음에 EXPIRE 를 따로 호출하면 그 사이에 프로세스가 죽었을 때
       // 카운터가 TTL 없이 영구히 남는다(L-7). Lua 스크립트로 한 번에 묶어 원자적으로 처리한다.
@@ -172,6 +184,7 @@ class RedisStore implements KvStore {
 
   async incrBy(key: string, delta: number, ttlSec?: number) {
     if (this.fallback) return this.fallback.incrBy(key, delta, ttlSec);
+    await this.ready();
     try {
       const n = await this.client.eval(INCRBY_WITH_TTL_SCRIPT, 1, key, String(delta), String(ttlSec ?? 0));
       return Number(n);
@@ -182,6 +195,7 @@ class RedisStore implements KvStore {
 
   async del(key: string) {
     if (this.fallback) return this.fallback.del(key);
+    await this.ready();
     try {
       await this.client.del(key);
     } catch (e) {
@@ -191,6 +205,7 @@ class RedisStore implements KvStore {
 
   async setnx(key: string, value: string, ttlSec: number) {
     if (this.fallback) return this.fallback.setnx(key, value, ttlSec);
+    await this.ready();
     try {
       const r = await this.client.set(key, value, 'EX', ttlSec, 'NX');
       return r === 'OK';

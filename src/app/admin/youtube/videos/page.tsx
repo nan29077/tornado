@@ -203,7 +203,7 @@ export default async function AdminYouTubeVideosPage({ searchParams }: { searchP
                   <span className="relative block aspect-video overflow-hidden rounded-xl bg-ink-100">
                     {v.thumbnail ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={v.thumbnail} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                      <img src={v.thumbnail} alt="" loading="lazy" className="thumb-fallback absolute inset-0 h-full w-full object-cover" />
                     ) : null}
                   </span>
                   <span className="mt-1.5 line-clamp-2 block px-1 text-[13px] font-bold leading-snug text-ink-900">{v.title}</span>
